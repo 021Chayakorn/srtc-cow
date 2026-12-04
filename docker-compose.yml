@@ -1,8 +1,56 @@
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: srtc-db
+    environment:
+      POSTGRES_DB: srtc
+      POSTGRES_USER: srtc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-srtc_dev_password}
+      TZ: Asia/Bangkok
+      LANG: th_TH.UTF-8
+    command: ["postgres", "-c", "timezone=Asia/Bangkok"]
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # ไฟล์ใน init/ จะรันครั้งแรกตอนสร้าง volume เท่านั้น (เรียงตามชื่อไฟล์)
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U srtc -d srtc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  adminer:
+    image: adminer:5
+    container_name: srtc-adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   web:
     build: ./web
     image: srtc-cow:latest
     container_name: srtc-cow
+    environment:
+      DATABASE_URL: postgres://srtc:${POSTGRES_PASSWORD:-srtc_dev_password}@db:5432/srtc
+      UPLOAD_DIR: /app/uploads
+      TZ: Asia/Bangkok
     ports:
       - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads     # สลิป/ใบเสร็จ
     restart: unless-stopped
+
+volumes:
+  db_data:
+  uploads:

@@ -1,0 +1,8 @@
+services:
+  web:
+    build: ./web
+    image: srtc-cow:latest
+    container_name: srtc-cow
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

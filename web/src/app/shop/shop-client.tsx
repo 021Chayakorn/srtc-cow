@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { placeOrderAction } from "../actions";
 import type { CatalogItemRow } from "@/lib/orders";
+import { IconAlert, IconCheck, IconMinus, IconPlus } from "@/components/icons";
 
 const money = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -54,72 +55,99 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
         {items.map((it) => {
           const line = lines[it.catalog_item_id];
           const price = Number(it.unit_price);
+          const selected = !!line?.qty;
+          const needsSize = selected && it.size_required && !line?.size;
+
           return (
             <div
               key={it.catalog_item_id}
-              className={`card ${line?.qty ? "border-blue-500 ring-2 ring-blue-100" : ""}`}
+              className={`card transition ${selected ? "border-blue-600 bg-white" : ""}`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-[60%] flex-1">
-                  <div className="text-xl font-bold leading-snug text-slate-900">
-                    {it.is_required && <span className="mr-1 text-red-600">*</span>}
-                    {it.product_name}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="text-base font-bold leading-snug text-slate-900 sm:text-lg">
+                      {it.product_name}
+                    </h3>
+                    {it.is_required && (
+                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-700">
+                        จำเป็น
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-1 text-lg text-slate-700">
-                    ราคา {money(price)} บาท / {it.unit}
+                  <div className="tnum mt-0.5 text-sm font-medium text-slate-600 sm:text-base">
+                    {money(price)} บาท / {it.unit}
                   </div>
-                  {it.note && <div className="text-base text-amber-700">{it.note}</div>}
+                  {it.note && <p className="mt-1 text-xs text-amber-800 sm:text-sm">{it.note}</p>}
                 </div>
 
-                <div className="flex items-center gap-2">
+                {/* ปุ่มเพิ่ม-ลด กระชับแต่กดง่ายบนมือถือ */}
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    aria-label="ลดจำนวน"
+                    aria-label={`ลดจำนวน ${it.product_name}`}
                     onClick={() => setQty(it, (line?.qty ?? 0) - 1)}
-                    className="h-14 w-14 rounded-xl border-2 border-slate-300 bg-white text-3xl font-bold text-slate-700 active:scale-95"
+                    disabled={!selected}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
                   >
-                    −
+                    <IconMinus size={20} />
                   </button>
-                  <div className="w-14 text-center text-3xl font-bold">{line?.qty ?? 0}</div>
+                  <div className="tnum w-9 text-center text-xl font-bold text-slate-900">
+                    {line?.qty ?? 0}
+                  </div>
                   <button
                     type="button"
-                    aria-label="เพิ่มจำนวน"
+                    aria-label={`เพิ่มจำนวน ${it.product_name}`}
                     onClick={() => setQty(it, (line?.qty ?? 0) + 1)}
-                    className="h-14 w-14 rounded-xl bg-blue-700 text-3xl font-bold text-white active:scale-95"
+                    disabled={(line?.qty ?? 0) >= it.max_qty}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700 text-white active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
                   >
-                    +
+                    <IconPlus size={20} />
                   </button>
                 </div>
               </div>
 
-              {!!line?.qty && it.sizes.length > 0 && (
-                <div className="mt-4 border-t border-slate-200 pt-4">
-                  <div className="label">
-                    เลือก{it.size_kind === "LETTER" ? "ไซซ์" : "เบอร์"}
-                    {it.size_required && <span className="text-red-600"> *</span>}
+              {selected && it.sizes.length > 0 && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="mb-2 flex items-center justify-between text-sm">
+                    <span className="font-semibold text-slate-700">
+                      เลือก{it.size_kind === "LETTER" ? "ไซซ์" : "เบอร์"}
+                      {it.size_required && <span className="text-red-600"> *</span>}
+                    </span>
+                    {needsSize && <span className="text-xs font-semibold text-amber-700">ยังไม่ได้เลือก</span>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {it.sizes.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setSize(it.catalog_item_id, s)}
-                        className={`min-w-16 rounded-xl border-2 px-4 py-3 text-xl font-bold ${
-                          line.size === s
-                            ? "border-blue-700 bg-blue-700 text-white"
-                            : "border-slate-300 bg-white text-slate-700"
-                        }`}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                    {it.sizes.map((s) => {
+                      const isPicked = line.size === s;
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => setSize(it.catalog_item_id, s)}
+                          className={`inline-flex min-h-11 min-w-13 items-center justify-center gap-1 rounded-lg border px-3 text-base font-semibold transition active:scale-95 ${
+                            isPicked
+                              ? "border-blue-700 bg-blue-700 text-white"
+                              : "border-slate-300 bg-white text-slate-800 hover:border-blue-400"
+                          }`}
+                        >
+                          {isPicked && <IconCheck size={15} />}
+                          <span>{s}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {!!line?.qty && (
-                <div className="mt-3 text-right text-xl font-bold text-blue-900">
-                  รวม {money(price * line.qty)} บาท
+              {selected && (
+                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm">
+                  <span className="text-slate-500">
+                    {line.qty} {it.unit}
+                    {line.size ? ` · ไซซ์ ${line.size}` : ""}
+                  </span>
+                  <span className="tnum text-base font-bold text-blue-900">
+                    {money(price * line.qty)} บาท
+                  </span>
                 </div>
               )}
             </div>
@@ -127,56 +155,71 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
         })}
       </div>
 
-      {/* แถบรวมเงินติดขอบล่าง */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t-4 border-blue-700 bg-white p-4 shadow-2xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
-          <div>
-            <div className="text-base text-slate-600">รวมทั้งสิ้น ({chosen.length} รายการ)</div>
-            <div className="text-3xl font-bold text-blue-900">{money(total)} บาท</div>
+      {/* แถบรวมยอดติดขอบล่าง เหมาะกับมือถือ */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          {warn && (
+            <div role="alert" className="mb-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+              <IconAlert size={16} className="text-red-600" />
+              <span>{warn}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs text-slate-500">รวม {chosen.length} รายการ</div>
+              <div className="tnum truncate text-xl font-bold text-slate-900 sm:text-2xl">
+                {money(total)} <span className="text-sm font-semibold">บาท</span>
+              </div>
+            </div>
+            <button type="button" onClick={review} className="btn-primary shrink-0 px-5 sm:px-7">
+              ตรวจสอบรายการ
+            </button>
           </div>
-          <button type="button" onClick={review} className="btn-primary flex-1 max-w-xs">
-            ตรวจสอบรายการ
-          </button>
         </div>
-        {warn && <p className="mx-auto max-w-4xl pt-2 text-lg font-semibold text-red-700">{warn}</p>}
       </div>
 
       {/* ป๊อปอัปทวนรายการ */}
       {confirm && (
-        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-6">
-          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-3xl">
-            <h2 className="text-2xl font-bold text-blue-900">ทวนรายการก่อนยืนยัน</h2>
-            <p className="mb-4 text-lg text-slate-600">กรุณาตรวจสอบจำนวนและไซซ์ให้ถูกต้อง</p>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-title"
+          className="fixed inset-0 z-30 flex items-end justify-center bg-slate-950/55 sm:items-center sm:p-6"
+        >
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+            <h2 id="confirm-title" className="text-xl font-bold text-slate-900">
+              ทวนรายการก่อนยืนยัน
+            </h2>
 
-            <ul className="divide-y divide-slate-200 border-y border-slate-200">
+            <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
               {chosen.map(({ it, line }) => (
-                <li key={it.catalog_item_id} className="flex justify-between gap-3 py-3">
-                  <div>
-                    <div className="text-lg font-semibold">{it.product_name}</div>
-                    <div className="text-base text-slate-600">
-                      {line.size ? `ไซซ์/เบอร์ ${line.size} · ` : ""}
+                <li key={it.catalog_item_id} className="flex items-start justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-base font-semibold text-slate-900">{it.product_name}</div>
+                    <div className="tnum text-sm text-slate-600">
+                      {line.size ? `ไซซ์ ${line.size} · ` : ""}
                       {line.qty} {it.unit} × {money(Number(it.unit_price))}
                     </div>
                   </div>
-                  <div className="whitespace-nowrap text-lg font-bold">
+                  <div className="tnum whitespace-nowrap text-base font-bold text-slate-900">
                     {money(Number(it.unit_price) * line.qty)}
                   </div>
                 </li>
               ))}
             </ul>
 
-            <div className="flex items-center justify-between py-4 text-2xl font-bold text-blue-900">
+            <div className="flex items-center justify-between py-4 text-xl font-bold text-blue-900">
               <span>รวมทั้งสิ้น</span>
-              <span>{money(total)} บาท</span>
+              <span className="tnum">{money(total)} บาท</span>
             </div>
 
             {state?.error && (
-              <p className="mb-3 rounded-xl border-2 border-red-300 bg-red-50 p-3 text-lg text-red-800">
+              <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
                 {state.error}
               </p>
             )}
 
-            <form action={action} className="space-y-3">
+            <form action={action} className="space-y-2.5">
               <input
                 type="hidden"
                 name="cart"
@@ -189,7 +232,8 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
                 )}
               />
               <button type="submit" className="btn-ok w-full" disabled={pending}>
-                {pending ? "กำลังบันทึก..." : "ยืนยัน และไปหน้าชำระเงิน"}
+                <IconCheck size={20} />
+                <span>{pending ? "กำลังบันทึก..." : "ยืนยัน และไปหน้าชำระเงิน"}</span>
               </button>
               <button type="button" onClick={() => setConfirm(false)} className="btn-ghost w-full">
                 กลับไปแก้ไข

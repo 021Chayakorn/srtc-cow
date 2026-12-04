@@ -17,66 +17,89 @@ export default async function AdminCash() {
   );
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-blue-900">เงินสดรายวัน</h1>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-blue-950">เงินสดรายวัน</h1>
 
-      <div className="card overflow-x-auto p-0">
+      <div className="table-shell overflow-x-auto">
         <table className="w-full text-left text-base">
-          <thead className="bg-slate-100">
+          <thead className="table-head">
             <tr>
-              <th className="p-3">วันที่</th><th className="p-3">เจ้าหน้าที่</th><th className="p-3">สถานะ</th>
-              <th className="p-3 text-right">จำนวนใบ</th><th className="p-3 text-right">ยอดระบบ</th>
-              <th className="p-3 text-right">ยอดนับจริง</th><th className="p-3 text-right">ส่วนต่าง</th><th className="p-3">ปิดยอด</th>
+              <th className="p-3.5">วันที่</th>
+              <th className="p-3.5">เจ้าหน้าที่</th>
+              <th className="p-3.5">สถานะ</th>
+              <th className="p-3.5 text-right">จำนวนใบ</th>
+              <th className="p-3.5 text-right">ยอดระบบ</th>
+              <th className="p-3.5 text-right">ยอดนับจริง</th>
+              <th className="p-3.5 text-right">ส่วนต่าง</th>
+              <th className="p-3.5">ปิดยอด</th>
             </tr>
           </thead>
           <tbody>
             {sessions.map((s) => (
-              <tr key={s.cash_session_id} className="border-t border-slate-200">
-                <td className="p-3">{new Date(s.business_date).toLocaleDateString("th-TH")}</td>
-                <td className="p-3">{s.staff_name}</td>
-                <td className="p-3">{s.status === "OPEN" ? "เปิดอยู่" : "ปิดแล้ว"}</td>
-                <td className="p-3 text-right">{s.receipt_count}</td>
-                <td className="p-3 text-right">{baht(s.cash_total)}</td>
-                <td className="p-3 text-right">{s.counted_total ? baht(s.counted_total) : "-"}</td>
-                <td className={`p-3 text-right ${Number(s.diff_amount ?? 0) !== 0 ? "font-bold text-red-600" : ""}`}>
+              <tr key={s.cash_session_id} className="table-row">
+                <td className="tnum p-3.5">{new Date(s.business_date).toLocaleDateString("th-TH")}</td>
+                <td className="p-3.5 font-semibold text-slate-900">{s.staff_name}</td>
+                <td className="p-3.5">
+                  {s.status === "OPEN" ? (
+                    <span className="badge border-amber-300 bg-amber-50 text-amber-900">เปิดอยู่</span>
+                  ) : (
+                    <span className="badge border-slate-300 bg-slate-100 text-slate-700">ปิดแล้ว</span>
+                  )}
+                </td>
+                <td className="tnum p-3.5 text-right">{s.receipt_count}</td>
+                <td className="tnum p-3.5 text-right font-semibold">{baht(s.cash_total)}</td>
+                <td className="tnum p-3.5 text-right">{s.counted_total ? baht(s.counted_total) : "-"}</td>
+                <td className={`tnum p-3.5 text-right ${Number(s.diff_amount ?? 0) !== 0 ? "font-bold text-red-600" : ""}`}>
                   {s.diff_amount ? baht(s.diff_amount) : "-"}
                 </td>
-                <td className="p-3">
+                <td className="p-3.5">
                   {s.status === "OPEN" && (
                     <form action={closeCashSessionAction} className="flex items-center gap-2">
                       <input type="hidden" name="sessionId" value={s.cash_session_id} />
-                      <input name="counted" type="number" step="0.01" placeholder="ยอดนับจริง" className="input btn-sm w-32" required />
+                      <input name="counted" type="number" step="0.01" placeholder="ยอดนับจริง" className="input btn-sm tnum w-32" required />
                       <button className="btn-primary btn-sm">ปิดยอด</button>
                     </form>
                   )}
                 </td>
               </tr>
             ))}
-            {!sessions.length && <tr><td className="p-4 text-slate-500" colSpan={8}>ยังไม่มีการรับเงินสด</td></tr>}
+            {!sessions.length && (
+              <tr><td className="p-6 text-center text-slate-500" colSpan={8}>ยังไม่มีการรับเงินสด</td></tr>
+            )}
           </tbody>
         </table>
       </div>
 
-      <h2 className="text-xl font-bold text-blue-900">รายการรับเงินสดล่าสุด</h2>
-      <div className="card overflow-x-auto p-0">
-        <table className="w-full text-left text-base">
-          <thead className="bg-slate-100">
-            <tr><th className="p-3">เวลา</th><th className="p-3">ใบสั่งจอง</th><th className="p-3">ผู้ชำระ</th><th className="p-3 text-right">จำนวนเงิน</th><th className="p-3">รับโดย</th></tr>
-          </thead>
-          <tbody>
-            {recent.map((r, i) => (
-              <tr key={i} className="border-t border-slate-200">
-                <td className="p-3">{thaiDateTime(r.received_at)}</td>
-                <td className="p-3 font-mono text-sm">{r.order_no}</td>
-                <td className="p-3">{r.full_name}</td>
-                <td className="p-3 text-right">{baht(r.amount)}</td>
-                <td className="p-3">{r.staff_name}</td>
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold text-blue-950">รายการรับเงินสดล่าสุด</h2>
+        <div className="table-shell overflow-x-auto">
+          <table className="w-full text-left text-base">
+            <thead className="table-head">
+              <tr>
+                <th className="p-3.5">เวลา</th>
+                <th className="p-3.5">ใบสั่งจอง</th>
+                <th className="p-3.5">ผู้ชำระ</th>
+                <th className="p-3.5 text-right">จำนวนเงิน</th>
+                <th className="p-3.5">รับโดย</th>
               </tr>
-            ))}
-            {!recent.length && <tr><td className="p-4 text-slate-500" colSpan={5}>ยังไม่มีข้อมูล</td></tr>}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {recent.map((r, i) => (
+                <tr key={i} className="table-row">
+                  <td className="tnum p-3.5 text-slate-600">{thaiDateTime(r.received_at)}</td>
+                  <td className="tnum p-3.5 font-mono text-sm font-semibold">{r.order_no}</td>
+                  <td className="p-3.5 font-medium text-slate-900">{r.full_name}</td>
+                  <td className="tnum p-3.5 text-right font-bold">{baht(r.amount)} ฿</td>
+                  <td className="p-3.5 text-slate-700">{r.staff_name}</td>
+                </tr>
+              ))}
+              {!recent.length && (
+                <tr><td className="p-6 text-center text-slate-500" colSpan={5}>ยังไม่มีข้อมูล</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

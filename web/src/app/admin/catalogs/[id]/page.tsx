@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { query, one, baht } from "@/lib/db";
+import { IconArrowLeft, IconPlus } from "@/components/icons";
 import { saveCatalogItemAction, deleteCatalogItemAction } from "../../actions";
 
 export default async function CatalogDetail({ params }: PageProps<"/admin/catalogs/[id]">) {
@@ -28,35 +29,52 @@ export default async function CatalogDetail({ params }: PageProps<"/admin/catalo
   const total = items.filter((i) => i.is_active).reduce((s, i) => s + Number(i.unit_price), 0);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-blue-900">{cat.name_th}</h1>
-        <Link href="/admin/catalogs" className="btn-ghost btn-sm">กลับ</Link>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{cat.name_th}</h1>
+          <p className="text-sm text-slate-600">
+            รวมราคาทุกรายการ <b className="tnum text-blue-900">{baht(total)} บาท</b>
+          </p>
+        </div>
+        <Link href="/admin/catalogs" className="btn-ghost btn-sm">
+          <IconArrowLeft size={16} />
+          <span>กลับ</span>
+        </Link>
       </div>
-      <p className="text-lg text-slate-600">รวมราคาทุกรายการ {baht(total)} บาท</p>
 
-      <div className="card overflow-x-auto p-0">
-        <table className="w-full text-left text-base">
-          <thead className="bg-slate-100">
-            <tr><th className="p-3">ที่</th><th className="p-3">สินค้า</th><th className="p-3">ราคา</th><th className="p-3">สั่งสูงสุด</th><th className="p-3">บังคับ</th><th className="p-3">หมายเหตุ</th><th className="p-3"></th></tr>
+      <div className="table-shell overflow-x-auto">
+        <table className="w-full text-left text-sm sm:text-base">
+          <thead className="table-head">
+            <tr>
+              <th className="p-3">ที่</th>
+              <th className="p-3">สินค้า</th>
+              <th className="p-3">ราคา</th>
+              <th className="p-3">สั่งสูงสุด</th>
+              <th className="p-3">บังคับ</th>
+              <th className="p-3">หมายเหตุ</th>
+              <th className="p-3"></th>
+            </tr>
           </thead>
           <tbody>
             {items.map((i) => (
-              <tr key={i.id} className={`border-t border-slate-200 ${i.is_active ? "" : "opacity-50"}`}>
-                <td className="p-3">{i.line_no}</td>
-                <td className="p-3 font-semibold">{i.name_th}</td>
-                <td colSpan={5} className="p-2">
+              <tr key={i.id} className={`table-row ${i.is_active ? "" : "opacity-50"}`}>
+                <td className="tnum p-3 text-slate-500">{i.line_no}</td>
+                <td className="p-3 font-semibold text-slate-900">{i.name_th}</td>
+                <td colSpan={4} className="p-2">
                   <form action={saveCatalogItemAction} className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={i.id} />
                     <input type="hidden" name="catalog_id" value={catalogId} />
-                    <input name="unit_price" type="number" step="0.01" defaultValue={i.unit_price} className="input btn-sm w-28" />
-                    <input name="max_qty" type="number" min={1} defaultValue={i.max_qty} className="input btn-sm w-20" />
-                    <label className="flex items-center gap-1"><input type="checkbox" name="is_required" defaultChecked={i.is_required} className="h-4 w-4" /> บังคับ</label>
-                    <input name="note" defaultValue={i.note ?? ""} placeholder="หมายเหตุ" className="input btn-sm w-56" />
+                    <input name="unit_price" type="number" step="0.01" defaultValue={i.unit_price} className="input btn-sm tnum w-28" />
+                    <input name="max_qty" type="number" min={1} defaultValue={i.max_qty} className="input btn-sm tnum w-20" />
+                    <label className="flex items-center gap-1.5 px-1 text-sm">
+                      <input type="checkbox" name="is_required" defaultChecked={i.is_required} className="h-4 w-4 accent-blue-700" /> บังคับ
+                    </label>
+                    <input name="note" defaultValue={i.note ?? ""} placeholder="หมายเหตุ" className="input btn-sm w-48" />
                     <button className="btn-primary btn-sm">บันทึก</button>
                   </form>
                 </td>
-                <td className="p-3">
+                <td className="p-3 text-right">
                   <form action={deleteCatalogItemAction}>
                     <input type="hidden" name="id" value={i.id} />
                     <input type="hidden" name="catalog_id" value={catalogId} />
@@ -71,15 +89,23 @@ export default async function CatalogDetail({ params }: PageProps<"/admin/catalo
 
       <form action={saveCatalogItemAction} className="card flex flex-wrap items-end gap-3">
         <input type="hidden" name="catalog_id" value={catalogId} />
-        <div className="min-w-64 flex-1">
+        <div className="min-w-56 flex-1">
           <label className="label">เพิ่มสินค้าเข้าใบสั่งจองนี้</label>
           <select name="product_id" className="input" required>
             {products.map((p) => <option key={p.id} value={p.id}>{p.name_th}</option>)}
           </select>
         </div>
-        <div><label className="label">ราคา</label><input name="unit_price" type="number" step="0.01" className="input w-32" required /></div>
-        <label className="flex items-center gap-2 pb-3 text-lg"><input type="checkbox" name="is_required" className="h-5 w-5" /> บังคับสั่ง</label>
-        <button className="btn-primary">เพิ่ม</button>
+        <div>
+          <label className="label">ราคา (บาท)</label>
+          <input name="unit_price" type="number" step="0.01" className="input tnum w-32" required />
+        </div>
+        <label className="flex items-center gap-2 pb-3 text-sm font-semibold text-slate-700">
+          <input type="checkbox" name="is_required" className="h-4 w-4 accent-blue-700" /> บังคับสั่ง
+        </label>
+        <button className="btn-primary w-full sm:w-auto">
+          <IconPlus size={18} />
+          <span>เพิ่ม</span>
+        </button>
       </form>
     </div>
   );

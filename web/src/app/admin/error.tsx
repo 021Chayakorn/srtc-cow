@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IconAlert, IconRefresh } from "@/components/icons";
 
 export default function AdminError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const stale = /Server Action|was not found on the server/i.test(error.message);
@@ -15,9 +16,9 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
   if (reloading) {
     return (
       <div className="card space-y-3 text-center">
-        <div className="text-4xl">🔄</div>
-        <h2 className="text-xl font-bold text-blue-900">ระบบมีการอัปเดต กำลังโหลดหน้าใหม่...</h2>
-        <button onClick={() => { setReloading(false); window.location.reload(); }} className="btn-primary">
+        <div className="flex justify-center text-blue-700"><IconRefresh size={32} /></div>
+        <h2 className="text-lg font-bold text-slate-900">ระบบมีการอัปเดต กำลังโหลดหน้าใหม่...</h2>
+        <button onClick={() => { setReloading(false); window.location.reload(); }} className="btn-primary btn-sm">
           โหลดเดี๋ยวนี้
         </button>
       </div>
@@ -25,12 +26,15 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
   }
 
   return (
-    <div className="card space-y-4">
-      <h2 className="text-2xl font-bold text-red-700">ทำรายการไม่สำเร็จ</h2>
-      <p className="text-lg text-slate-800">{error.message || "เกิดข้อผิดพลาดที่ไม่คาดคิด"}</p>
-      <div className="flex gap-3">
-        <button onClick={reset} className="btn-primary">ลองใหม่อีกครั้ง</button>
-        <button onClick={() => window.location.reload()} className="btn-ghost">โหลดหน้าใหม่</button>
+    <div className="card space-y-3 border-red-200">
+      <div className="flex items-center gap-2 text-red-700">
+        <IconAlert size={22} />
+        <h2 className="text-xl font-bold">ทำรายการไม่สำเร็จ</h2>
+      </div>
+      <p className="text-base text-slate-700">{error.message || "เกิดข้อผิดพลาดที่ไม่คาดคิด"}</p>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={reset} className="btn-primary btn-sm">ลองใหม่</button>
+        <button onClick={() => window.location.reload()} className="btn-ghost btn-sm">โหลดหน้าใหม่</button>
       </div>
     </div>
   );

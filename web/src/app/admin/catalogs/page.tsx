@@ -14,20 +14,36 @@ export default async function AdminCatalogs() {
   );
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-blue-900">ใบสั่งจองรายแผนก ({rows.length} ใบ)</h1>
-      <div className="card overflow-x-auto p-0">
+      <h1 className="text-2xl font-bold text-blue-950">
+        ใบสั่งจองรายแผนก{" "}
+        <span className="tnum ml-1 inline-flex items-center rounded-full bg-blue-100 px-3 py-0.5 text-lg font-bold text-blue-900">
+          {rows.length} ใบ
+        </span>
+      </h1>
+      <div className="table-shell overflow-x-auto">
         <table className="w-full text-left text-base">
-          <thead className="bg-slate-100">
-            <tr><th className="p-3">รหัส</th><th className="p-3">ชื่อใบสั่งจอง</th><th className="p-3">แผนกที่ใช้</th><th className="p-3 text-right">รายการ</th><th className="p-3"></th></tr>
+          <thead className="table-head">
+            <tr>
+              <th className="p-3.5">รหัส</th>
+              <th className="p-3.5">ชื่อใบสั่งจอง</th>
+              <th className="p-3.5">แผนกที่ใช้</th>
+              <th className="p-3.5 text-right">จำนวนรายการ</th>
+              <th className="p-3.5"></th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.id} className="border-t border-slate-200">
-                <td className="p-3 font-mono text-sm">{c.code}</td>
-                <td className="p-3 font-semibold">{c.name_th}{c.note && <div className="text-sm font-normal text-slate-500">{c.note}</div>}</td>
-                <td className="p-3">{c.depts}</td>
-                <td className="p-3 text-right">{c.items}</td>
-                <td className="p-3"><Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm">แก้ไขรายการ/ราคา</Link></td>
+              <tr key={c.id} className="table-row">
+                <td className="tnum p-3.5 font-mono text-sm font-semibold text-slate-600">{c.code}</td>
+                <td className="p-3.5 font-bold text-slate-900">
+                  {c.name_th}
+                  {c.note && <div className="mt-0.5 text-sm font-normal text-slate-500">{c.note}</div>}
+                </td>
+                <td className="p-3.5 text-slate-700">{c.depts}</td>
+                <td className="tnum p-3.5 text-right font-semibold">{c.items}</td>
+                <td className="p-3.5 text-right">
+                  <Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm">แก้ไขรายการ / ราคา</Link>
+                </td>
               </tr>
             ))}
           </tbody>

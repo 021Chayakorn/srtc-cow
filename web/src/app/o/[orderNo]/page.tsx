@@ -6,6 +6,16 @@ import { orderByNo, orderItems } from "@/lib/orders";
 import { one, baht, thaiDateTime } from "@/lib/db";
 import { promptPayPayload } from "@/lib/promptpay";
 import { Header, StatusBadge, Alert } from "@/components/ui";
+import {
+  IconBanknote,
+  IconBuilding,
+  IconCheckCircle,
+  IconChevronRight,
+  IconClock,
+  IconQrCode,
+  IconReceipt,
+  IconXCircle,
+} from "@/components/icons";
 import { logoutAction, choosePaymentAction, cancelOrderAction } from "../../actions";
 import SlipUpload from "./slip-upload";
 import SaveQr from "./save-qr";
@@ -34,158 +44,201 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
     <div className="min-h-dvh">
       <Header
         title="ใบสั่งจองของคุณ"
-        subtitle={`เลขที่ ${o.order_no}`}
+        subtitle={o.order_no}
         right={
           <form action={logoutAction}>
-            <button className="btn-ghost btn-sm">ออกจากระบบ</button>
+            <button className="btn-ghost btn-sm">ออก</button>
           </form>
         }
       />
 
-      <main className="mx-auto max-w-2xl space-y-5 px-5 py-6">
-        <div className="card">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-2xl font-bold">{o.full_name}</div>
-              <div className="text-lg text-slate-600">
-                รหัส {o.applicant_code} · {o.dept_name}
-              </div>
+      <main className="mx-auto max-w-xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+        <section className="card flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-lg font-bold text-slate-900">{o.full_name}</div>
+            <div className="text-sm text-slate-600">
+              <span className="tnum">{o.applicant_code}</span> · {o.dept_name}
             </div>
-            <StatusBadge status={o.status} />
           </div>
-        </div>
+          <StatusBadge status={o.status} />
+        </section>
 
-        <div className="card">
-          <h2 className="mb-3 text-xl font-bold">รายการที่สั่งจอง</h2>
-          <ul className="divide-y divide-slate-200 border-y border-slate-200">
-            {items.map((i) => (
-              <li key={i.id} className="flex justify-between gap-3 py-3">
-                <div>
-                  <div className="text-lg font-semibold">{i.product_name}</div>
-                  <div className="text-base text-slate-600">
-                    {i.size_label ? `ไซซ์/เบอร์ ${i.size_label} · ` : ""}
-                    {i.qty} × {baht(i.unit_price)}
-                  </div>
-                </div>
-                <div className="whitespace-nowrap text-lg font-bold">{baht(i.line_total)}</div>
-              </li>
-            ))}
-          </ul>
-          <div className="flex justify-between pt-4 text-2xl font-bold text-blue-900">
-            <span>รวมทั้งสิ้น</span>
-            <span>{baht(o.total_amount)} บาท</span>
-          </div>
-        </div>
-
-        {/* ---------------- ขั้นตอนชำระเงิน ---------------- */}
+        {/* ---------------- ขั้นตอนชำระเงิน / สถานะปัจจุบัน ---------------- */}
         {o.status === "PENDING_PAYMENT" && (
           <>
             {o.expires_at && (
               <Alert kind="warn">
-                กรุณาชำระเงินภายใน <b>{thaiDateTime(o.expires_at)}</b> มิฉะนั้นระบบจะยกเลิกใบสั่งจองอัตโนมัติ
+                กรุณาชำระภายใน <b className="tnum">{thaiDateTime(o.expires_at)}</b>
               </Alert>
             )}
 
             {!o.payment_choice && (
-              <div className="card space-y-4">
-                <h2 className="text-xl font-bold">เลือกวิธีชำระเงิน</h2>
+              <section className="card space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-lg font-bold text-slate-900">เลือกวิธีชำระเงิน</h2>
+                  <span className="tnum text-lg font-bold text-blue-900">{baht(o.total_amount)} บาท</span>
+                </div>
+
                 <form action={choosePaymentAction}>
                   <input type="hidden" name="orderNo" value={o.order_no} />
                   <input type="hidden" name="method" value="TRANSFER" />
-                  <button className="btn-primary w-full">โอนเงิน (พร้อมเพย์)</button>
+                  <button className="flex w-full items-center gap-3.5 rounded-xl bg-blue-700 p-4 text-left text-white transition hover:bg-blue-800 active:scale-[0.99]">
+                    <IconQrCode size={26} />
+                    <span className="flex-1">
+                      <span className="block text-lg font-bold">โอนเงิน (พร้อมเพย์ QR)</span>
+                      <span className="block text-sm text-blue-100">สแกนผ่านแอปธนาคาร ยอดเงินล็อกอัตโนมัติ</span>
+                    </span>
+                    <IconChevronRight size={22} />
+                  </button>
                 </form>
+
                 <form action={choosePaymentAction}>
                   <input type="hidden" name="orderNo" value={o.order_no} />
                   <input type="hidden" name="method" value="CASH" />
-                  <button className="btn-ghost w-full">จ่ายเงินสด</button>
+                  <button className="flex w-full items-center gap-3.5 rounded-xl border border-slate-300 bg-white p-4 text-left text-slate-900 transition hover:bg-slate-50 active:scale-[0.99]">
+                    <IconBanknote size={26} className="text-slate-700" />
+                    <span className="flex-1">
+                      <span className="block text-lg font-bold">จ่ายเงินสด</span>
+                      <span className="block text-sm text-slate-500">ชำระที่งานสหการ โรงอาหาร</span>
+                    </span>
+                    <IconChevronRight size={22} className="text-slate-400" />
+                  </button>
                 </form>
-              </div>
+              </section>
             )}
 
             {o.payment_choice === "CASH" && (
-              <div className="card space-y-4 text-center">
-                <div className="text-5xl">🏫</div>
-                <h2 className="text-2xl font-bold text-blue-900">กรุณาติดต่องานสหการ ที่โรงอาหาร</h2>
-                <p className="text-lg text-slate-700">
-                  แจ้งเลขที่ใบสั่งจอง <b className="text-2xl">{o.order_no}</b>
-                  <br />
-                  และชำระเงินสด <b className="text-2xl">{baht(o.total_amount)}</b> บาท
-                </p>
-                <p className="text-base text-slate-600">
-                  เจ้าหน้าที่จะยืนยันการรับเงินในระบบ แล้วออกใบเสร็จให้ทันที
-                </p>
+              <section className="card space-y-4 text-center">
+                <div className="flex justify-center text-blue-800">
+                  <IconBuilding size={36} />
+                </div>
+                <h2 className="text-xl font-bold text-slate-900">ติดต่องานสหการ ที่โรงอาหาร</h2>
+
+                <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-xl bg-slate-50 p-4">
+                  <div className="pr-3">
+                    <div className="text-xs text-slate-500">เลขที่ใบสั่งจอง</div>
+                    <div className="tnum mt-0.5 text-lg font-bold text-slate-900">{o.order_no}</div>
+                  </div>
+                  <div className="pl-3">
+                    <div className="text-xs text-slate-500">ยอดชำระ</div>
+                    <div className="tnum mt-0.5 text-lg font-bold text-blue-900">{baht(o.total_amount)} บาท</div>
+                  </div>
+                </div>
+
                 <form action={choosePaymentAction}>
                   <input type="hidden" name="orderNo" value={o.order_no} />
                   <input type="hidden" name="method" value="TRANSFER" />
                   <button className="btn-ghost w-full">เปลี่ยนเป็นโอนเงินแทน</button>
                 </form>
-              </div>
+              </section>
             )}
 
             {o.payment_choice === "TRANSFER" && qrDataUrl && (
-              <div className="card space-y-4">
-                <h2 className="text-xl font-bold">สแกนจ่ายด้วยพร้อมเพย์</h2>
-                <SaveQr src={qrDataUrl} orderNo={o.order_no} amount={baht(o.total_amount)} />
-                <div className="rounded-xl bg-slate-100 p-4 text-center">
-                  <div className="text-base text-slate-600">ยอดที่ต้องโอน (ล็อกจำนวนเงินแล้ว)</div>
-                  <div className="text-4xl font-bold text-blue-900">{baht(o.total_amount)} บาท</div>
-                  <div className="text-base text-slate-600">{pp?.value?.name}</div>
+              <section className="card space-y-4">
+                <div className="text-center">
+                  <div className="text-sm text-slate-500">ยอดที่ต้องโอน (พร้อมเพย์)</div>
+                  <div className="tnum text-3xl font-bold text-blue-900">{baht(o.total_amount)} บาท</div>
+                  {pp?.value?.name && <div className="mt-0.5 text-sm text-slate-600">{pp.value.name}</div>}
                 </div>
-                <Alert kind="info">
-                  1. กดปุ่ม <b>บันทึกรูป QR</b> หรือแคปหน้าจอ
-                  <br />
-                  2. เปิดแอปธนาคาร เลือก <b>สแกน</b> → เลือกรูปที่บันทึกไว้
-                  <br />
-                  3. โอนเสร็จแล้วกลับมากดปุ่มด้านล่าง
-                </Alert>
+
+                <SaveQr src={qrDataUrl} orderNo={o.order_no} amount={baht(o.total_amount)} />
+
+                <p className="text-center text-sm text-slate-600">
+                  บันทึกรูป QR → สแกนในแอปธนาคาร → กดปุ่มสีเขียวด้านล่างเพื่อส่งสลิป
+                </p>
+
                 <SlipUpload orderNo={o.order_no} />
-                <form action={cancelOrderAction}>
+
+                <form action={cancelOrderAction} className="text-center">
                   <input type="hidden" name="orderNo" value={o.order_no} />
-                  <button className="w-full text-base text-slate-500 underline">ยกเลิกใบสั่งจองนี้</button>
+                  <button className="text-sm font-medium text-slate-500 underline underline-offset-4 hover:text-red-700">
+                    ยกเลิกใบสั่งจองนี้
+                  </button>
                 </form>
-              </div>
+              </section>
             )}
           </>
         )}
 
         {o.status === "SLIP_REVIEW" && (
-          <div className="card space-y-4 text-center">
-            <div className="text-5xl">⏳</div>
-            <h2 className="text-2xl font-bold text-blue-900">ส่งสลิปแล้ว รอเจ้าหน้าที่ตรวจสอบ</h2>
-            <p className="text-lg text-slate-700">
-              เมื่อตรวจสอบเรียบร้อย สถานะจะเปลี่ยนเป็น “ชำระแล้ว” และออกใบเสร็จให้อัตโนมัติ
-              <br />
-              กรุณากลับมาเปิดหน้านี้อีกครั้งด้วยรหัสผู้สมัครเดิม
+          <section className="card space-y-3 text-center">
+            <div className="flex justify-center text-blue-700">
+              <IconClock size={36} />
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">ส่งสลิปแล้ว รอเจ้าหน้าที่ตรวจสอบ</h2>
+            <p className="text-base text-slate-600">
+              เมื่อตรวจสอบเรียบร้อย ระบบจะออกใบเสร็จให้ในหน้านี้โดยอัตโนมัติ
             </p>
-            <SlipUpload orderNo={o.order_no} label="ส่งสลิปใหม่ (กรณีส่งผิด)" compact />
-          </div>
+            <div className="pt-1">
+              <SlipUpload orderNo={o.order_no} label="ส่งสลิปใหม่ (กรณีส่งผิด)" compact />
+            </div>
+          </section>
         )}
 
         {(o.status === "PAID" || o.status === "PICKED_UP") && (
-          <div className="card space-y-4 text-center">
-            <div className="text-5xl">✅</div>
-            <h2 className="text-2xl font-bold text-green-800">ชำระเงินเรียบร้อยแล้ว</h2>
-            {o.receipt_no && <p className="text-lg">เลขที่ใบเสร็จ <b>{o.receipt_no}</b></p>}
+          <section className="card space-y-4 text-center">
+            <div className="flex justify-center text-emerald-700">
+              <IconCheckCircle size={40} />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">ชำระเงินเรียบร้อยแล้ว</h2>
+              {o.receipt_no && (
+                <p className="mt-1 text-base text-slate-600">
+                  ใบเสร็จเลขที่ <b className="tnum text-slate-900">{o.receipt_no}</b>
+                </p>
+              )}
+            </div>
+
             {o.pickup_date && (
-              <p className="text-lg text-slate-700">
-                วันนัดรับของ: <b>{new Date(o.pickup_date).toLocaleDateString("th-TH", { dateStyle: "long" })}</b>
-                <br />
-                นำใบเสร็จนี้มาแสดงเพื่อรับของ
-              </p>
+              <div className="rounded-xl bg-slate-50 p-3.5 text-base text-slate-700">
+                วันนัดรับของ:{" "}
+                <b className="text-slate-900">
+                  {new Date(o.pickup_date).toLocaleDateString("th-TH", { dateStyle: "long" })}
+                </b>
+              </div>
             )}
+
             <Link href={`/o/${o.order_no}/receipt`} className="btn-primary w-full">
-              ดู / พิมพ์ใบเสร็จ
+              <IconReceipt size={20} />
+              <span>ดู / พิมพ์ใบเสร็จ</span>
             </Link>
+
             {o.status === "PICKED_UP" && <Alert kind="ok">รับของเรียบร้อยแล้ว</Alert>}
-          </div>
+          </section>
         )}
 
         {o.status === "CANCELLED" && (
-          <div className="card space-y-4 text-center">
-            <h2 className="text-2xl font-bold text-red-700">ใบสั่งจองนี้ถูกยกเลิก</h2>
+          <section className="card space-y-4 text-center">
+            <div className="flex justify-center text-red-600">
+              <IconXCircle size={36} />
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">ใบสั่งจองนี้ถูกยกเลิก</h2>
             <Link href="/shop" className="btn-primary w-full">สั่งจองใหม่</Link>
-          </div>
+          </section>
         )}
+
+        {/* รายการที่สั่งจอง */}
+        <section className="card">
+          <h2 className="mb-2 text-base font-bold text-slate-900">รายการที่สั่งจอง ({items.length})</h2>
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
+            {items.map((i) => (
+              <li key={i.id} className="flex items-start justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold text-slate-900">{i.product_name}</div>
+                  <div className="tnum text-sm text-slate-600">
+                    {i.size_label ? `ไซซ์ ${i.size_label} · ` : ""}
+                    {i.qty} × {baht(i.unit_price)}
+                  </div>
+                </div>
+                <div className="tnum whitespace-nowrap text-base font-bold text-slate-900">{baht(i.line_total)}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center justify-between pt-3 text-lg font-bold text-blue-900">
+            <span>รวมทั้งสิ้น</span>
+            <span className="tnum">{baht(o.total_amount)} บาท</span>
+          </div>
+        </section>
       </main>
     </div>
   );

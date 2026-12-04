@@ -42,20 +42,22 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-blue-900">ใบสั่งจอง รายคน / รายแผนก</h1>
+        <h1 className="text-2xl font-bold text-blue-950">ใบสั่งจอง รายคน / รายแผนก</h1>
         <form action={expireOrdersAction}>
           <button className="btn-ghost btn-sm">ยกเลิกใบที่เลยกำหนดชำระ</button>
         </form>
       </div>
 
       {/* ค้นหา */}
-      <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <form className="card flex flex-wrap items-end gap-4">
         {status && <input type="hidden" name="status" value={status} />}
         <div className="min-w-64 flex-1">
           <label className="label" htmlFor="dept">แผนกวิชา</label>
           <select id="dept" name="dept" defaultValue={dept?.code ?? ""} className="input">
             <option value="">— ทุกแผนก —</option>
-            {depts.map((d) => <option key={d.id} value={d.code}>{d.code} · {d.name_th}</option>)}
+            {depts.map((d) => (
+              <option key={d.id} value={d.code}>{d.code} · {d.name_th}</option>
+            ))}
           </select>
         </div>
         <div className="min-w-56 flex-1">
@@ -69,64 +71,89 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
       {/* แท็บสถานะ */}
       <div className="flex flex-wrap gap-2">
         {STATUS_TABS.map((t) => {
-          const n = !t.v ? all.length : t.v === "NONE" ? all.filter((r) => !r.status).length : all.filter((r) => r.status === t.v).length;
+          const n = !t.v
+            ? all.length
+            : t.v === "NONE"
+              ? all.filter((r) => !r.status).length
+              : all.filter((r) => r.status === t.v).length;
           const active = status === t.v;
           return (
             <Link
               key={t.v || "all"}
               href={`/admin/orders${qs({ status: t.v })}`}
-              className={`rounded-xl border-2 px-4 py-2 text-base font-semibold ${
-                active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+              className={`rounded-xl border-2 px-4 py-2 text-base font-bold transition ${
+                active
+                  ? "border-blue-700 bg-blue-700 text-white shadow-xs"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
               }`}
             >
-              {t.label} <span className={active ? "text-blue-100" : "text-slate-500"}>({n})</span>
+              {t.label}{" "}
+              <span className={`tnum ${active ? "text-blue-100" : "text-slate-500"}`}>({n})</span>
             </Link>
           );
         })}
       </div>
 
-      <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-3 text-base text-blue-900">
-        แสดง <b>{rows.length}</b> รายการ · ชำระแล้ว <b className="text-green-700">{paid}</b> · ยังไม่ชำระ{" "}
-        <b className="text-red-600">{all.length - paid}</b> · รายได้รวม <b>{baht(revenue)}</b> บาท
-        <span className="ml-2 text-slate-600">(<span className="font-bold text-red-600">*</span> หน้าชื่อ = ยังไม่ชำระเงิน)</span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-base text-blue-950">
+        <span>แสดง <b className="tnum">{rows.length}</b> รายการ</span>
+        <span>ชำระแล้ว <b className="tnum text-emerald-700">{paid}</b></span>
+        <span>ยังไม่ชำระ <b className="tnum text-red-700">{all.length - paid}</b></span>
+        <span>รายได้รวม <b className="tnum">{baht(revenue)}</b> บาท</span>
+        <span className="text-sm text-slate-600">
+          (<span className="font-bold text-red-600">*</span> หน้าชื่อ = ยังไม่ชำระเงิน)
+        </span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="table-shell">
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full text-left text-base">
-            <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700">
+            <thead className="table-head sticky top-0 z-10">
               <tr>
-                <th className="p-3">ชื่อ-นามสกุล</th>
-                <th className="p-3">รหัสผู้สมัคร</th>
-                <th className="p-3">แผนกวิชา</th>
-                <th className="p-3">เลขที่ใบสั่งจอง</th>
-                <th className="p-3">สถานะ</th>
-                <th className="p-3 text-right">ยอดเงิน</th>
-                <th className="p-3">จัดการ</th>
+                <th className="p-3.5">ชื่อ-นามสกุล</th>
+                <th className="p-3.5">รหัสผู้สมัคร</th>
+                <th className="p-3.5">แผนกวิชา</th>
+                <th className="p-3.5">เลขที่ใบสั่งจอง</th>
+                <th className="p-3.5">สถานะ</th>
+                <th className="p-3.5 text-right">ยอดเงิน</th>
+                <th className="p-3.5 text-right">จัดการ</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.applicant_id} className="border-t border-slate-200 hover:bg-blue-50/40">
-                  <td className="p-3 font-semibold">
-                    {!r.is_paid && <span className="mr-1 text-xl font-bold text-red-600" title="ยังไม่ชำระเงิน">*</span>}
+                <tr key={r.applicant_id} className="table-row">
+                  <td className="p-3.5 font-bold text-slate-900">
+                    {!r.is_paid && (
+                      <span className="mr-1.5 text-xl font-extrabold text-red-600" title="ยังไม่ชำระเงิน">
+                        *
+                      </span>
+                    )}
                     {r.full_name}
                   </td>
-                  <td className="p-3 font-mono text-sm">{r.applicant_code}</td>
-                  <td className="p-3">{r.dept_name}</td>
-                  <td className="p-3 font-mono text-sm">{r.order_no ?? "-"}</td>
-                  <td className="p-3">{r.status ? <StatusBadge status={r.status} /> : <span className="text-slate-400">ยังไม่สั่งจอง</span>}</td>
-                  <td className="p-3 text-right">{r.total_amount ? baht(r.total_amount) : "-"}</td>
-                  <td className="p-3">
+                  <td className="tnum p-3.5 font-mono text-sm text-slate-700">{r.applicant_code}</td>
+                  <td className="p-3.5 text-slate-700">{r.dept_name}</td>
+                  <td className="tnum p-3.5 font-mono text-sm text-slate-700">{r.order_no ?? "-"}</td>
+                  <td className="p-3.5">
+                    {r.status ? (
+                      <StatusBadge status={r.status} />
+                    ) : (
+                      <span className="text-slate-400">ยังไม่สั่งจอง</span>
+                    )}
+                  </td>
+                  <td className="tnum p-3.5 text-right font-semibold text-slate-900">
+                    {r.total_amount ? baht(r.total_amount) : "-"}
+                  </td>
+                  <td className="p-3.5 text-right">
                     {r.is_paid && r.order_no ? (
                       <Link href={`/admin/orders/${r.order_no}`} className="btn-ghost btn-sm">ดูรายการที่สั่ง</Link>
                     ) : r.order_no ? (
-                      <Link href={`/admin/orders/${r.order_no}`} className="btn-ghost btn-sm">จัดการ</Link>
+                      <Link href={`/admin/orders/${r.order_no}`} className="btn-primary btn-sm">จัดการ</Link>
                     ) : null}
                   </td>
                 </tr>
               ))}
-              {!rows.length && <tr><td className="p-5 text-slate-500" colSpan={7}>ไม่พบข้อมูลตามตัวกรองนี้</td></tr>}
+              {!rows.length && (
+                <tr><td className="p-8 text-center text-slate-500" colSpan={7}>ไม่พบข้อมูลตามตัวกรองนี้</td></tr>
+              )}
             </tbody>
           </table>
         </div>

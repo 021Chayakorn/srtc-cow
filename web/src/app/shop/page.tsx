@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getApplicant } from "@/lib/auth";
 import { activeOrderOf, catalogForApplicant, activeYear } from "@/lib/orders";
 import { Header, Alert } from "@/components/ui";
@@ -17,45 +16,46 @@ export default async function ShopPage() {
   const year = await activeYear();
 
   return (
-    <div className="min-h-dvh pb-40">
+    <div className="min-h-dvh pb-32">
       <Header
-        title="สั่งจองเครื่องแบบและอุปกรณ์"
+        title="เลือกเครื่องแบบและอุปกรณ์"
         subtitle={year?.label}
         right={
           <form action={logoutAction}>
-            <button className="btn-ghost btn-sm">ออกจากระบบ</button>
+            <button className="btn-ghost btn-sm">ออก</button>
           </form>
         }
       />
 
-      <main className="mx-auto max-w-4xl space-y-5 px-5 py-6">
-        <div className="card">
-          <div className="text-2xl font-bold text-slate-900">{me.fullName}</div>
-          <div className="text-lg text-slate-600">
-            รหัส {me.applicantCode} · {me.levelName} {me.departmentName}
+      {/* แถบข้อมูลผู้สั่งจอง — แยกพื้นผิวชัดเจนจากการ์ดสินค้า */}
+      <div className="border-b border-slate-200 bg-slate-100/90">
+        <div className="mx-auto max-w-3xl px-4 py-3 sm:px-6">
+          <div className="text-xs font-semibold text-slate-500">ผู้สั่งจอง</div>
+          <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+            <div className="text-base font-bold text-slate-900 sm:text-lg">{me.fullName}</div>
+            <div className="text-sm text-slate-600">
+              <span className="tnum font-medium text-slate-700">{me.applicantCode}</span> · {me.levelName}{" "}
+              {me.departmentName}
+            </div>
           </div>
         </div>
+      </div>
 
+      <main className="mx-auto max-w-3xl space-y-3 px-4 py-4 sm:px-6 sm:py-5">
         {!data ? (
           <Alert kind="error">
-            ยังไม่มีใบสั่งจองสำหรับแผนกวิชานี้ กรุณาติดต่องานสหการ ที่โรงอาหาร
+            ยังไม่มีใบสั่งจองสำหรับแผนกวิชานี้ กรุณาติดต่องานสหการ โรงอาหาร
           </Alert>
         ) : (
           <>
-            <Alert kind="info">
-              เลือกจำนวนที่ต้องการ แล้วกดปุ่ม <b>ตรวจสอบรายการ</b> ด้านล่าง
-              <br />
-              รายการที่มีเครื่องหมาย <span className="font-bold text-red-600">*</span> ต้องสั่งทุกคน
-            </Alert>
+            <div className="flex items-baseline justify-between px-0.5">
+              <h2 className="text-sm font-bold text-slate-600">
+                รายการสินค้า ({data.items.length} รายการ)
+              </h2>
+            </div>
             <ShopClient items={data.items} />
           </>
         )}
-
-        <div className="pt-4 text-center">
-          <Link href="/" className="text-base text-slate-500 underline">
-            กลับหน้าแรก
-          </Link>
-        </div>
       </main>
     </div>
   );

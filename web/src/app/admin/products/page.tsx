@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { IconPlus, IconX } from "@/components/icons";
 import { saveProductAction, deleteProductAction, saveSizeAction, deleteSizeAction } from "../actions";
 
 type P = {
@@ -20,13 +21,16 @@ export default async function AdminProducts() {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-blue-900">สินค้า / ไซซ์ ({rows.length} รายการ)</h1>
-      </div>
+    <div className="space-y-4">
+      <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+        สินค้า / ไซซ์ <span className="tnum text-slate-500">({rows.length})</span>
+      </h1>
 
-      <details className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-5">
-        <summary className="cursor-pointer text-lg font-bold text-blue-900">➕ เพิ่มสินค้าใหม่</summary>
+      <details className="card">
+        <summary className="flex cursor-pointer items-center gap-2 text-base font-bold text-blue-800">
+          <IconPlus size={18} />
+          <span>เพิ่มสินค้าใหม่</span>
+        </summary>
         <form action={saveProductAction} className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2"><label className="label">ชื่อสินค้า</label><input name="name_th" className="input" required /></div>
           <div><label className="label">รหัสสินค้า (SKU)</label><input name="sku" className="input" placeholder="ไม่บังคับ" /></div>
@@ -39,15 +43,17 @@ export default async function AdminProducts() {
               <option value="NUMBER">เบอร์ (ตัวเลข)</option>
             </select>
           </div>
-          <label className="flex items-end gap-2 pb-3 text-lg"><input type="checkbox" name="size_required" className="h-5 w-5" /> ต้องระบุไซซ์</label>
+          <label className="flex items-end gap-2 pb-3 text-sm font-semibold text-slate-700">
+            <input type="checkbox" name="size_required" className="h-4 w-4 accent-blue-700" /> ต้องระบุไซซ์
+          </label>
           <input type="hidden" name="is_active" value="true" />
           <div className="sm:col-span-3"><button className="btn-primary">บันทึกสินค้า</button></div>
         </form>
       </details>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-base">
-          <thead className="bg-slate-100 text-slate-700">
+      <div className="table-shell overflow-x-auto">
+        <table className="w-full text-left text-sm sm:text-base">
+          <thead className="table-head">
             <tr>
               <th className="p-3">สินค้า</th>
               <th className="p-3">ไซซ์ที่มี</th>
@@ -59,10 +65,10 @@ export default async function AdminProducts() {
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} className={`border-t border-slate-200 align-top ${p.is_active ? "" : "bg-slate-50 opacity-70"}`}>
+              <tr key={p.id} className={`table-row align-top ${p.is_active ? "" : "bg-slate-50 opacity-70"}`}>
                 <td className="p-3">
-                  <div className="font-semibold">{p.name_th}</div>
-                  <div className="text-sm text-slate-500">{p.sku} · {KIND_LABEL[p.size_kind]} · ต่อ {p.unit}</div>
+                  <div className="font-semibold text-slate-900">{p.name_th}</div>
+                  <div className="text-xs text-slate-500">{p.sku} · {KIND_LABEL[p.size_kind]} · ต่อ {p.unit}</div>
                 </td>
                 <td className="p-3">
                   {p.sizes.length ? (
@@ -71,44 +77,48 @@ export default async function AdminProducts() {
                     <span className="text-sm text-slate-400">—</span>
                   )}
                 </td>
-                <td className="p-3 text-right">{p.in_catalogs} ใบ</td>
-                <td className="p-3 text-right">{p.used} รายการ</td>
+                <td className="tnum p-3 text-right">{p.in_catalogs} ใบ</td>
+                <td className="tnum p-3 text-right">{p.used} รายการ</td>
                 <td className="p-3">
-                  {p.is_active ? <span className="badge bg-green-100 text-green-800">เปิดใช้</span>
-                               : <span className="badge bg-slate-200 text-slate-700">ปิดใช้</span>}
+                  {p.is_active ? (
+                    <span className="badge border-emerald-200 bg-emerald-50 text-emerald-800">เปิดใช้</span>
+                  ) : (
+                    <span className="badge border-slate-200 bg-slate-100 text-slate-600">ปิดใช้</span>
+                  )}
                 </td>
                 <td className="p-3">
                   <details>
                     <summary className="btn-ghost btn-sm inline-flex cursor-pointer">แก้ไข</summary>
-                    <div className="mt-3 w-[22rem] space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="mt-2.5 w-80 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                       <form action={saveProductAction} className="space-y-2">
                         <input type="hidden" name="id" value={p.id} />
-                        <div><label className="label text-base">ชื่อสินค้า</label><input name="name_th" defaultValue={p.name_th} className="input btn-sm" /></div>
+                        <div><label className="label text-xs">ชื่อสินค้า</label><input name="name_th" defaultValue={p.name_th} className="input btn-sm" /></div>
                         <div className="flex gap-2">
-                          <div className="flex-1"><label className="label text-base">SKU</label><input name="sku" defaultValue={p.sku ?? ""} className="input btn-sm" /></div>
-                          <div className="w-24"><label className="label text-base">หน่วย</label><input name="unit" defaultValue={p.unit} className="input btn-sm" /></div>
+                          <div className="flex-1"><label className="label text-xs">SKU</label><input name="sku" defaultValue={p.sku ?? ""} className="input btn-sm" /></div>
+                          <div className="w-24"><label className="label text-xs">หน่วย</label><input name="unit" defaultValue={p.unit} className="input btn-sm" /></div>
                         </div>
                         <div>
-                          <label className="label text-base">ประเภทไซซ์</label>
+                          <label className="label text-xs">ประเภทไซซ์</label>
                           <select name="size_kind" defaultValue={p.size_kind} className="input btn-sm">
                             <option value="NONE">ไม่มีไซซ์</option><option value="LETTER">ไซซ์ตัวอักษร</option><option value="NUMBER">เบอร์</option>
                           </select>
                         </div>
-                        <div className="flex gap-4 text-base">
-                          <label className="flex items-center gap-2"><input type="checkbox" name="size_required" defaultChecked={p.size_required} className="h-4 w-4" /> บังคับเลือกไซซ์</label>
-                          <label className="flex items-center gap-2"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="h-4 w-4" /> เปิดใช้</label>
+                        <div className="flex gap-4 text-sm">
+                          <label className="flex items-center gap-1.5"><input type="checkbox" name="size_required" defaultChecked={p.size_required} className="h-4 w-4 accent-blue-700" /> บังคับไซซ์</label>
+                          <label className="flex items-center gap-1.5"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="h-4 w-4 accent-blue-700" /> เปิดใช้</label>
                         </div>
                         <button className="btn-primary btn-sm w-full">บันทึก</button>
                       </form>
 
-                      <div className="border-t border-slate-300 pt-3">
-                        <div className="label text-base">ไซซ์ (กดที่ไซซ์เพื่อลบ)</div>
-                        <div className="flex flex-wrap gap-2">
+                      <div className="border-t border-slate-200 pt-2.5">
+                        <div className="label text-xs">ไซซ์ (กดเพื่อลบ)</div>
+                        <div className="flex flex-wrap gap-1.5">
                           {p.sizes.map((s) => (
                             <form key={s.id} action={deleteSizeAction}>
                               <input type="hidden" name="id" value={s.id} />
-                              <button className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-base hover:bg-red-50 hover:text-red-700">
-                                {s.label} ✕
+                              <button className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium hover:border-red-300 hover:bg-red-50 hover:text-red-700">
+                                <span>{s.label}</span>
+                                <IconX size={13} />
                               </button>
                             </form>
                           ))}
@@ -120,10 +130,10 @@ export default async function AdminProducts() {
                         </div>
                       </div>
 
-                      <form action={deleteProductAction} className="border-t border-slate-300 pt-3">
+                      <form action={deleteProductAction} className="border-t border-slate-200 pt-2.5">
                         <input type="hidden" name="id" value={p.id} />
                         <button className="btn-danger btn-sm w-full">ลบสินค้านี้</button>
-                        <p className="pt-1 text-sm text-slate-500">ถ้ามีคนสั่งไปแล้ว ระบบจะปิดใช้งานแทนการลบ</p>
+                        <p className="pt-1 text-xs text-slate-500">ถ้ามีคนสั่งไปแล้ว ระบบจะปิดใช้งานแทน</p>
                       </form>
                     </div>
                   </details>

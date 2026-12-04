@@ -1,4 +1,5 @@
 import { one, thaiDateTime } from "@/lib/db";
+import { IconAlert } from "@/components/icons";
 import {
   saveYearAction, savePromptPayAction, saveSlipSettingAction,
   saveNotifySettingAction, saveLoginSettingAction, saveSettingAction,
@@ -23,9 +24,11 @@ async function setting<T>(key: string) {
 
 function Card({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="text-xl font-bold text-blue-900">{title}</h2>
-      {desc && <p className="mb-4 text-base text-slate-600">{desc}</p>}
+    <section className="card">
+      <div className="mb-4 border-b border-slate-100 pb-3">
+        <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+        {desc && <p className="mt-0.5 text-sm text-slate-500">{desc}</p>}
+      </div>
       {children}
     </section>
   );
@@ -47,35 +50,35 @@ export default async function AdminSettings() {
   const accept = slip.value.accept ?? ["image/jpeg", "image/png", "application/pdf"];
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-blue-900">ตั้งค่าระบบ</h1>
+    <div className="space-y-4">
+      <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">ตั้งค่าระบบ</h1>
 
       {year && (
         <Card title={`ปีการศึกษา ${year.year_be}`} desc="ช่วงเวลาเปิดสั่งจอง อายุใบสั่งจอง และวันนัดรับของ">
-          <form action={saveYearAction} className="grid gap-4 sm:grid-cols-2">
+          <form action={saveYearAction} className="grid gap-3.5 sm:grid-cols-2">
             <input type="hidden" name="id" value={year.id} />
             <div>
               <label className="label">ชื่อที่แสดงให้นักเรียนเห็น</label>
               <input name="label" defaultValue={year.label} className="input" />
             </div>
             <div>
-              <label className="label">ให้เวลาชำระเงินกี่นาที</label>
-              <input name="hold_minutes" type="number" min={30} step={30} defaultValue={year.hold_minutes} className="input" />
-              <p className="pt-1 text-sm text-slate-500">
-                ตอนนี้ = {Math.round(year.hold_minutes / 60)} ชั่วโมง · เลยกำหนดระบบจะยกเลิกใบสั่งจองอัตโนมัติ
+              <label className="label">ให้เวลาชำระเงิน (นาที)</label>
+              <input name="hold_minutes" type="number" min={30} step={30} defaultValue={year.hold_minutes} className="input tnum" />
+              <p className="pt-1 text-xs text-slate-500">
+                ตอนนี้ = {Math.round(year.hold_minutes / 60)} ชั่วโมง
               </p>
             </div>
             <div>
               <label className="label">เปิดให้สั่งจองตั้งแต่</label>
-              <input name="order_open_at" type="datetime-local" defaultValue={iso(year.order_open_at)} className="input" />
+              <input name="order_open_at" type="datetime-local" defaultValue={iso(year.order_open_at)} className="input tnum" />
             </div>
             <div>
               <label className="label">ปิดรับสั่งจองวันที่</label>
-              <input name="order_close_at" type="datetime-local" defaultValue={iso(year.order_close_at)} className="input" />
+              <input name="order_close_at" type="datetime-local" defaultValue={iso(year.order_close_at)} className="input tnum" />
             </div>
             <div>
               <label className="label">วันนัดรับของ</label>
-              <input name="pickup_date" type="date" defaultValue={ymd(year.pickup_date)} className="input" />
+              <input name="pickup_date" type="date" defaultValue={ymd(year.pickup_date)} className="input tnum" />
             </div>
             <div className="sm:col-span-2"><button className="btn-primary">บันทึกปีการศึกษา</button></div>
           </form>
@@ -83,7 +86,7 @@ export default async function AdminSettings() {
       )}
 
       <Card title="บัญชีพร้อมเพย์ (ใช้สร้าง QR)" desc="ยอดเงินจะถูกล็อกให้ตรงกับใบสั่งจองโดยอัตโนมัติ">
-        <form action={savePromptPayAction} className="grid gap-4 sm:grid-cols-3">
+        <form action={savePromptPayAction} className="grid gap-3.5 sm:grid-cols-3">
           <div>
             <label className="label">ประเภท</label>
             <select name="type" defaultValue={pp.value.type ?? "PHONE"} className="input">
@@ -94,33 +97,36 @@ export default async function AdminSettings() {
           </div>
           <div>
             <label className="label">เลขพร้อมเพย์</label>
-            <input name="target" inputMode="numeric" defaultValue={pp.value.target ?? ""} className="input" placeholder="เช่น 0812345678" required />
+            <input name="target" inputMode="numeric" defaultValue={pp.value.target ?? ""} className="input tnum" placeholder="เช่น 0812345678" required />
           </div>
           <div>
             <label className="label">ชื่อบัญชีที่แสดง</label>
             <input name="name" defaultValue={pp.value.name ?? ""} className="input" placeholder="กิจกรรมส่งเสริมสหการ วท.สุราษฎร์ธานี" />
           </div>
-          <div className="sm:col-span-3 flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
             <button className="btn-primary">บันทึกพร้อมเพย์</button>
             {pp.value.target === "0000000000" && (
-              <span className="text-base font-semibold text-red-700">⚠ ยังเป็นเลขตัวอย่าง QR ยังโอนเงินจริงไม่ได้</span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700">
+                <IconAlert size={16} />
+                <span>ยังเป็นเลขตัวอย่าง QR ยังโอนเงินจริงไม่ได้</span>
+              </span>
             )}
           </div>
         </form>
       </Card>
 
       <Card title="ไฟล์สลิปโอนเงิน" desc="จำกัดขนาดและชนิดไฟล์ที่ผู้ปกครองอัปโหลดได้">
-        <form action={saveSlipSettingAction} className="grid gap-4 sm:grid-cols-2">
+        <form action={saveSlipSettingAction} className="grid gap-3.5 sm:grid-cols-2">
           <div>
             <label className="label">ขนาดไฟล์สูงสุด (MB)</label>
-            <input name="max_size_mb" type="number" min={1} max={20} defaultValue={slip.value.max_size_mb ?? 5} className="input" />
+            <input name="max_size_mb" type="number" min={1} max={20} defaultValue={slip.value.max_size_mb ?? 5} className="input tnum" />
           </div>
           <div>
             <span className="label">ชนิดไฟล์ที่รับ</span>
-            <div className="flex flex-wrap gap-4 pt-2 text-lg">
+            <div className="flex flex-wrap gap-4 pt-2 text-sm font-medium">
               {FILE_TYPES.map((t) => (
                 <label key={t.v} className="flex items-center gap-2">
-                  <input type="checkbox" name="accept" value={t.v} defaultChecked={accept.includes(t.v)} className="h-5 w-5" />
+                  <input type="checkbox" name="accept" value={t.v} defaultChecked={accept.includes(t.v)} className="h-4 w-4 accent-blue-700" />
                   {t.l}
                 </label>
               ))}
@@ -131,12 +137,12 @@ export default async function AdminSettings() {
       </Card>
 
       <Card title="การแจ้งเตือน" desc="เตือนผู้ปกครองก่อนใบสั่งจองหมดเวลา">
-        <form action={saveNotifySettingAction} className="grid gap-4 sm:grid-cols-2">
+        <form action={saveNotifySettingAction} className="grid gap-3.5 sm:grid-cols-2">
           <div>
-            <label className="label">เตือนก่อนหมดเวลากี่ชั่วโมง</label>
+            <label className="label">เตือนก่อนหมดเวลา (ชั่วโมง)</label>
             <input
               name="before_expire_hours" type="number" min={1} max={72}
-              defaultValue={Math.round((notify.value.before_expire_minutes ?? 360) / 60)} className="input"
+              defaultValue={Math.round((notify.value.before_expire_minutes ?? 360) / 60)} className="input tnum"
             />
           </div>
           <div>
@@ -153,22 +159,22 @@ export default async function AdminSettings() {
       </Card>
 
       <Card title="ความปลอดภัยการเข้าสู่ระบบ" desc="ป้องกันการสุ่มเดารหัสผู้สมัคร">
-        <form action={saveLoginSettingAction} className="grid gap-4 sm:grid-cols-2">
+        <form action={saveLoginSettingAction} className="grid gap-3.5 sm:grid-cols-2">
           <div>
             <label className="label">กรอกผิดได้กี่ครั้ง</label>
-            <input name="max_fail" type="number" min={3} max={20} defaultValue={login.value.max_fail ?? 5} className="input" />
+            <input name="max_fail" type="number" min={3} max={20} defaultValue={login.value.max_fail ?? 5} className="input tnum" />
           </div>
           <div>
-            <label className="label">ล็อกนานกี่นาที</label>
-            <input name="lock_minutes" type="number" min={1} max={240} defaultValue={login.value.lock_minutes ?? 15} className="input" />
+            <label className="label">ล็อกนาน (นาที)</label>
+            <input name="lock_minutes" type="number" min={1} max={240} defaultValue={login.value.lock_minutes ?? 15} className="input tnum" />
           </div>
           <div className="sm:col-span-2"><button className="btn-primary">บันทึกความปลอดภัย</button></div>
         </form>
       </Card>
 
-      <details className="rounded-2xl border border-slate-200 bg-white p-6">
-        <summary className="cursor-pointer text-lg font-bold text-slate-700">
-          โหมดขั้นสูง: แก้ค่าเป็น JSON (สำหรับผู้ดูแลระบบเท่านั้น)
+      <details className="card">
+        <summary className="cursor-pointer text-base font-bold text-slate-700 hover:text-blue-800">
+          โหมดขั้นสูง: แก้ค่าเป็น JSON
         </summary>
         <div className="mt-4 space-y-4">
           {[
@@ -179,10 +185,10 @@ export default async function AdminSettings() {
           ].map(({ key, v }) => (
             <form key={key} action={saveSettingAction} className="space-y-2">
               <input type="hidden" name="key" value={key} />
-              <label className="label">
-                {key} <span className="font-normal text-slate-500">· แก้ล่าสุด {thaiDateTime(v.updated_at)}</span>
+              <label className="label text-sm">
+                {key} <span className="font-normal text-slate-400">· แก้ล่าสุด {thaiDateTime(v.updated_at)}</span>
               </label>
-              <textarea name="value" rows={3} defaultValue={JSON.stringify(v.value, null, 2)} className="input font-mono text-base" />
+              <textarea name="value" rows={3} defaultValue={JSON.stringify(v.value, null, 2)} className="input font-mono text-sm" />
               <button className="btn-ghost btn-sm">บันทึก {key}</button>
             </form>
           ))}

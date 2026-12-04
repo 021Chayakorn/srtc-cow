@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { baht, thaiDateTime } from "@/lib/db";
 import { approveSlipAction, rejectSlipAction } from "@/app/staff/actions";
+import { IconAlert, IconCheck, IconZoomIn } from "./icons";
 
 export type SlipRow = {
   payment_id: number;
@@ -18,52 +19,88 @@ export type SlipRow = {
 
 export function SlipCard({ s, duplicates = [] }: { s: SlipRow; duplicates?: string[] }) {
   return (
-    <div className="card">
-      <div className="flex flex-wrap gap-5">
-        <a href={`/api/file/${s.slip_file_id}`} target="_blank" rel="noreferrer" className="shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`/api/file/${s.slip_file_id}`}
-            alt={`สลิปของ ${s.full_name}`}
-            className="h-64 w-48 rounded-xl border-2 border-slate-300 object-cover"
-          />
-          <div className="mt-1 text-center text-sm text-blue-700 underline">กดเพื่อดูเต็มรูป</div>
+    <article className="card p-4 sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <a
+          href={`/api/file/${s.slip_file_id}`}
+          target="_blank"
+          rel="noreferrer"
+          className="group mx-auto shrink-0 sm:mx-0"
+        >
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 transition group-hover:border-blue-500">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/api/file/${s.slip_file_id}`}
+              alt={`สลิปของ ${s.full_name}`}
+              loading="lazy"
+              className="h-60 w-44 object-cover"
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-medium text-blue-700 group-hover:underline">
+            <IconZoomIn size={16} />
+            <span>ดูเต็มรูป</span>
+          </div>
         </a>
 
-        <div className="min-w-64 flex-1 space-y-1">
-          <div className="text-xl font-bold">{s.full_name}</div>
-          <div className="text-base text-slate-600">
-            รหัส {s.applicant_code} · {s.level_name} {s.dept_name}
-          </div>
-          <div className="text-base text-slate-600">
-            ใบสั่งจอง{" "}
-            <Link href={`/staff/orders/${s.order_no}`} className="font-semibold text-blue-700 underline">
-              {s.order_no}
-            </Link>
-          </div>
-          <div className="text-3xl font-bold text-blue-900">{baht(s.amount)} บาท</div>
-          <div className="text-base text-slate-500">ส่งเมื่อ {thaiDateTime(s.created_at)}</div>
-          {s.slip_ref_no && <div className="text-base">เลขอ้างอิง: {s.slip_ref_no}</div>}
-
-          {duplicates.length > 0 && (
-            <div className="rounded-lg border-2 border-red-300 bg-red-50 p-2 text-base font-semibold text-red-800">
-              ⚠ สลิปนี้ซ้ำกับใบสั่งจอง {duplicates.join(", ")}
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">{s.full_name}</h3>
+                <p className="text-sm text-slate-600">
+                  รหัส <span className="tnum font-semibold text-slate-800">{s.applicant_code}</span> · {s.level_name}{" "}
+                  {s.dept_name}
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-500">ยอดโอน</div>
+                <div className="tnum text-2xl font-bold text-blue-900">{baht(s.amount)} ฿</div>
+              </div>
             </div>
-          )}
 
-          <div className="flex flex-wrap gap-3 pt-3">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+              <span>
+                ใบสั่งจอง{" "}
+                <Link href={`/staff/orders/${s.order_no}`} className="tnum font-semibold text-blue-700 hover:underline">
+                  {s.order_no}
+                </Link>
+              </span>
+              <span>ส่งเมื่อ {thaiDateTime(s.created_at)}</span>
+              {s.slip_ref_no && (
+                <span>
+                  อ้างอิง <b className="tnum">{s.slip_ref_no}</b>
+                </span>
+              )}
+            </div>
+
+            {duplicates.length > 0 && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+                <IconAlert size={18} className="mt-0.5 text-red-600" />
+                <span>สลิปซ้ำกับใบสั่งจอง {duplicates.join(", ")}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3">
             <form action={approveSlipAction}>
               <input type="hidden" name="paymentId" value={s.payment_id} />
-              <button className="btn-ok">อนุมัติ และออกใบเสร็จ</button>
+              <button className="btn-ok btn-sm">
+                <IconCheck size={18} />
+                <span>อนุมัติและออกใบเสร็จ</span>
+              </button>
             </form>
-            <form action={rejectSlipAction} className="flex items-center gap-2">
+            <form action={rejectSlipAction} className="flex flex-1 flex-wrap items-center gap-2 sm:justify-end">
               <input type="hidden" name="paymentId" value={s.payment_id} />
-              <input name="reason" placeholder="เหตุผลที่ปฏิเสธ" className="input btn-sm w-56 text-base" />
+              <input
+                name="reason"
+                placeholder="เหตุผลที่ปฏิเสธ"
+                className="input btn-sm min-w-44 flex-1 sm:max-w-xs"
+              />
               <button className="btn-danger btn-sm">ปฏิเสธ</button>
             </form>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

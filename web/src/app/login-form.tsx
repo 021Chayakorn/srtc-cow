@@ -2,15 +2,16 @@
 
 import { useActionState } from "react";
 import { loginAction } from "./actions";
+import { IconAlert } from "@/components/icons";
 
 export default function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, null as { error?: string } | null);
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} className="space-y-4">
       <div>
         <label htmlFor="code" className="label">
-          รหัสผู้สมัคร (11 หลัก)
+          รหัสผู้สมัคร 11 หลัก
         </label>
         <input
           id="code"
@@ -19,31 +20,41 @@ export default function LoginForm() {
           autoComplete="off"
           autoFocus
           placeholder="เช่น 20101700005"
-          className="input text-center text-3xl tracking-widest"
+          className="input tnum py-3.5 text-center text-2xl font-bold tracking-wider"
           required
         />
+        <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
+          ดูได้จากใบสมัครเรียน (ตัวเลข 11 หลัก)
+        </p>
       </div>
 
       <div>
         <label htmlFor="phone" className="label">
-          เบอร์โทรติดต่อ <span className="font-normal text-slate-500">(ไม่บังคับ)</span>
+          เบอร์โทรติดต่อ <span className="font-normal text-slate-400">(ไม่บังคับ)</span>
         </label>
         <input
           id="phone"
           name="phone"
           inputMode="tel"
           placeholder="08X-XXX-XXXX"
-          className="input text-center text-2xl"
+          className="input tnum text-center text-lg"
         />
+        <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
+          เผื่อเจ้าหน้าที่ติดต่อกลับ
+        </p>
       </div>
 
       {state?.error && (
-        <p className="rounded-xl border-2 border-red-300 bg-red-50 p-4 text-lg font-semibold text-red-800">
-          {state.error}
-        </p>
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800"
+        >
+          <IconAlert size={18} className="mt-0.5 text-red-600" />
+          <span>{state.error}</span>
+        </div>
       )}
 
-      <button type="submit" className="btn-primary w-full" disabled={pending}>
+      <button type="submit" className="btn-primary w-full text-lg" disabled={pending}>
         {pending ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
       </button>
     </form>

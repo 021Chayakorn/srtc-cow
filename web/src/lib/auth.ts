@@ -24,8 +24,27 @@ export type ApplicantSession = {
 const STAFF_COOKIE = "srtc_staff";
 const APPLICANT_COOKIE = "srtc_app";
 const DAY = 60 * 60 * 24;
+const SECURE_COOKIE = process.env.COOKIE_SECURE === "true";
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+const digits = (v?: string | null) => (v ?? "").replace(/\D/g, "");
+
+async function checkLoginLockout(kind: "staff" | "applicant", key: string) {
+  const cfg = await one<{ value: { max_fail?: number; lock_minutes?: number } }>(
+    `SELECT value FROM app_setting WHERE key = 'login'`,
+  );
+  const maxFail = cfg?.value?.max_fail ?? 5;
+  const lockMinutes = cfg?.value?.lock_minutes ?? 15;
+  const col = kind === "staff" ? "username" : "applicant_code";
+  const failRow = await one<{ cnt: number }>(
+    `SELECT count(*)::int AS cnt FROM login_attempt
+      WHERE ${col} = $1 AND NOT success AND created_at > now() - ($2 || ' minutes')::interval`,
+    [key, lockMinutes],
+  );
+  if ((failRow?.cnt ?? 0) >= maxFail) {
+    throw new Error(`ลองเข้าสู่ระบบผิดเกินกำหนด กรุณารอ ${lockMinutes} นาทีแล้วลองใหม่`);
+  }
+}
 
 async function clientInfo() {
   const h = await headers();
@@ -37,14 +56,16 @@ async function clientInfo() {
 
 /* ------------------------------------------------------------------ เจ้าหน้าที่ */
 export async function staffLogin(username: string, password: string) {
+  const u = username.trim();
+  await checkLoginLockout("staff", u);
   const row = await one<{ id: number; username: string; full_name: string }>(
     `SELECT id, username, full_name FROM staff_user
       WHERE username = $1 AND is_active AND password_hash = crypt($2, password_hash)`,
-    [username.trim(), password],
+    [u, password],
   );
   const { ip, ua } = await clientInfo();
   await query(`INSERT INTO login_attempt (username, ip, success) VALUES ($1,$2,$3)`, [
-    username.trim(),
+    u,
     ip,
     !!row,
   ]);
@@ -58,7 +79,7 @@ export async function staffLogin(username: string, password: string) {
   );
   await query(`UPDATE staff_user SET last_login_at = now() WHERE id = $1`, [row.id]);
   const jar = await cookies();
-  jar.set(STAFF_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DAY });
+  jar.set(STAFF_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: SECURE_COOKIE, path: "/", maxAge: DAY });
   return row;
 }
 
@@ -99,6 +120,7 @@ export async function staffLogout() {
 /* ------------------------------------------------------- นักเรียน / ผู้ปกครอง */
 export async function applicantLogin(code: string, phone?: string) {
   const c = code.trim();
+  await checkLoginLockout("applicant", c);
   const row = await one<{
     id: number;
     applicant_code: string;
@@ -107,8 +129,9 @@ export async function applicantLogin(code: string, phone?: string) {
     dept_name: string | null;
     level_name: string | null;
     phone: string | null;
+    phone_bound_at: string | null;
   }>(
-    `SELECT a.id, a.applicant_code, a.full_name, a.department_id, a.phone,
+    `SELECT a.id, a.applicant_code, a.full_name, a.department_id, a.phone, a.phone_bound_at,
             d.name_th AS dept_name, l.name_th AS level_name
        FROM applicant a
        LEFT JOIN department d ON d.id = a.department_id
@@ -118,12 +141,22 @@ export async function applicantLogin(code: string, phone?: string) {
     [c],
   );
   const { ip, ua } = await clientInfo();
-  await query(`INSERT INTO login_attempt (applicant_code, ip, success) VALUES ($1,$2,$3)`, [c, ip, !!row]);
-  if (!row) return null;
+  if (!row) {
+    await query(`INSERT INTO login_attempt (applicant_code, ip, success) VALUES ($1,$2,$3)`, [c, ip, false]);
+    return null;
+  }
 
-  if (phone?.trim()) {
+  // หากเคยผูกเบอร์โทรไว้แล้ว ต้องยืนยันเบอร์เดิมให้ตรงกันเพื่อกันสวมสิทธิ์
+  if (row.phone_bound_at && row.phone && digits(phone) !== digits(row.phone)) {
+    await query(`INSERT INTO login_attempt (applicant_code, ip, success) VALUES ($1,$2,$3)`, [c, ip, false]);
+    throw new Error("เบอร์โทรไม่ตรงกับที่ลงทะเบียนไว้ กรุณาติดต่องานสหการ");
+  }
+
+  await query(`INSERT INTO login_attempt (applicant_code, ip, success) VALUES ($1,$2,$3)`, [c, ip, true]);
+
+  if (!row.phone_bound_at && phone?.trim()) {
     await query(
-      `UPDATE applicant SET phone = $2, phone_bound_at = COALESCE(phone_bound_at, now()) WHERE id = $1`,
+      `UPDATE applicant SET phone = $2, phone_bound_at = now() WHERE id = $1 AND phone_bound_at IS NULL`,
       [row.id, phone.trim()],
     );
   }
@@ -135,7 +168,7 @@ export async function applicantLogin(code: string, phone?: string) {
     [row.id, hash(token), ip, ua],
   );
   const jar = await cookies();
-  jar.set(APPLICANT_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DAY * 7 });
+  jar.set(APPLICANT_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: SECURE_COOKIE, path: "/", maxAge: DAY * 7 });
   return row;
 }
 

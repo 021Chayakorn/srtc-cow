@@ -6,12 +6,14 @@ import { BrandMark } from "@/components/ui";
 import PrintButton from "./print-button";
 
 export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/receipt">) {
+  const me = await getApplicant();
+  const staff = await getStaff();
+  if (!staff && !me) redirect("/");
+
   const { orderNo } = await params;
   const o = await orderByNo(orderNo);
   if (!o) notFound();
 
-  const me = await getApplicant();
-  const staff = await getStaff();
   if (!staff && (!me || me.applicantId !== o.applicant_id)) redirect("/");
   if (!o.receipt_no) redirect(`/o/${orderNo}`);
 

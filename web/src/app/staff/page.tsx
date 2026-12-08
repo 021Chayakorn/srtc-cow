@@ -15,12 +15,13 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
   const deptId = sp.dept ? Number(sp.dept) : null;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim() : null;
 
+  const canReviewSlips = me.roles.some((r) => ["ADMIN", "TEACHER", "FINANCE"].includes(r));
   const [slips, depts, rows] = await Promise.all([
-    slipQueue(),
+    canReviewSlips ? slipQueue() : Promise.resolve([]),
     departments(),
     deptId || q ? applicantTable({ departmentId: deptId, q }) : Promise.resolve([]),
   ]);
-  const dups = await Promise.all(slips.map((s) => duplicateSlip(s.slip_file_id, s.order_id)));
+  const dups = canReviewSlips ? await Promise.all(slips.map((s) => duplicateSlip(s.slip_file_id, s.order_id))) : [];
 
   return (
     <div className="min-h-dvh">
@@ -40,20 +41,22 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
       />
 
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-5 sm:px-6">
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">
-            สลิปรอตรวจสอบ <span className="tnum text-slate-500">({slips.length})</span>
-          </h2>
-          {slips.length === 0 ? (
-            <Alert kind="ok">ไม่มีสลิปค้างตรวจ</Alert>
-          ) : (
-            <div className="space-y-3">
-              {slips.map((s, i) => (
-                <SlipCard key={s.payment_id} s={s} duplicates={dups[i].map((d) => d.order_no)} />
-              ))}
-            </div>
-          )}
-        </section>
+        {canReviewSlips && (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-slate-900">
+              สลิปรอตรวจสอบ <span className="tnum text-slate-500">({slips.length})</span>
+            </h2>
+            {slips.length === 0 ? (
+              <Alert kind="ok">ไม่มีสลิปค้างตรวจ</Alert>
+            ) : (
+              <div className="space-y-3">
+                {slips.map((s, i) => (
+                  <SlipCard key={s.payment_id} s={s} duplicates={dups[i].map((d) => d.order_no)} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-slate-900">ค้นหารายการสั่งของนักเรียน</h2>

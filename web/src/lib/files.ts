@@ -8,12 +8,28 @@ export const UPLOAD_DIR = process.env.UPLOAD_DIR ?? path.join(process.cwd(), "up
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 
+function matchesMagicBytes(buf: Buffer, mime: string): boolean {
+  if (mime === "image/jpeg") return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (mime === "image/png")
+    return buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (mime === "image/webp")
+    return (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buf.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  if (mime === "image/heic") return buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp";
+  if (mime === "application/pdf") return buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "%PDF-";
+  return false;
+}
+
 export async function saveUpload(file: File) {
   if (file.size > MAX_BYTES) throw new Error("ไฟล์ใหญ่เกิน 8 MB กรุณาถ่ายใหม่หรือย่อรูป");
   const type = file.type || "application/octet-stream";
   if (!ALLOWED.includes(type)) throw new Error("รองรับเฉพาะรูปภาพ (JPG, PNG) หรือ PDF");
 
   const buf = Buffer.from(await file.arrayBuffer());
+  if (!matchesMagicBytes(buf, type)) throw new Error("เนื้อหาไฟล์ไม่ตรงกับชนิดไฟล์ที่รองรับ");
   const sha = createHash("sha256").update(buf).digest("hex");
   const ext = type === "application/pdf" ? "pdf" : type.split("/")[1] || "bin";
   const key = `${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${ext}`;

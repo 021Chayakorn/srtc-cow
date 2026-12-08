@@ -21,6 +21,11 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/file/[id]">) {
   const f = await readUpload(id);
   if (!f) return new Response("not found", { status: 404 });
   return new Response(new Uint8Array(f.data), {
-    headers: { "content-type": f.mime_type, "cache-control": "private, max-age=60" },
+    headers: {
+      "content-type": f.mime_type,
+      "cache-control": "private, max-age=60",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    },
   });
 }

@@ -351,5 +351,8 @@ export async function saveYearAction(form: FormData) {
 }
 
 export async function goAction(form: FormData) {
-  redirect(String(form.get("href") ?? "/admin"));
+  await requireStaff();
+  const raw = String(form.get("href") ?? "/admin").trim();
+  const safeHref = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/admin";
+  redirect(safeHref);
 }

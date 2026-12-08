@@ -2,8 +2,22 @@ import { spawn } from "node:child_process";
 import { requireStaff, audit } from "@/lib/auth";
 
 const DSN = process.env.DATABASE_URL ?? "postgres://srtc:srtc_dev_password@localhost:5432/srtc";
+const MAX_DUMP_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export async function POST(req: Request) {
+  // ป้องกัน CSRF: ตรวจสอบ Origin ให้ตรงกับ Host
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  if (origin && host) {
+    let originHost = "";
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      return new Response("invalid origin", { status: 403 });
+    }
+    if (originHost !== host) return new Response("forbidden origin", { status: 403 });
+  }
+
   let me;
   try {
     me = await requireStaff(["ADMIN"]);
@@ -17,8 +31,14 @@ export async function POST(req: Request) {
 
   const file = form.get("dump");
   if (!(file instanceof File) || !file.size) return new Response("ไม่พบไฟล์สำรอง", { status: 400 });
+  if (file.size > MAX_DUMP_BYTES) return new Response("ไฟล์สำรองใหญ่เกิน 50 MB", { status: 400 });
   const sql = await file.text();
   if (!/CREATE TABLE|COPY |INSERT INTO/i.test(sql)) return new Response("ไฟล์นี้ไม่ใช่ไฟล์สำรองฐานข้อมูล", { status: 400 });
+
+  // ป้องกัน psql meta-command เช่น \! (shell execution), \i, \copy ที่อาจแฝงในไฟล์ SQL
+  if (/^\s*\\(?![.\r\n])/m.test(sql)) {
+    return new Response("ไม่อนุญาตให้มีคำสั่งพิเศษ (psql meta-command) ในไฟล์สำรอง", { status: 400 });
+  }
 
   const out: string = await new Promise((resolve) => {
     const child = spawn("psql", ["--set", "ON_ERROR_STOP=on", "--quiet", DSN]);

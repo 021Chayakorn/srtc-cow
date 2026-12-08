@@ -7,3 +7,7 @@ Dockerfile
 npm-debug.log*
 .env*.local
 README.md
+test-results
+playwright-report
+e2e
+load-tests

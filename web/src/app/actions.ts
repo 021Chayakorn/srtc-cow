@@ -11,7 +11,12 @@ export async function loginAction(_prev: unknown, form: FormData) {
   const code = String(form.get("code") ?? "").trim();
   const phone = String(form.get("phone") ?? "").trim();
   if (!code) return { error: "กรุณากรอกรหัสผู้สมัคร" };
-  const a = await applicantLogin(code, phone);
+  let a;
+  try {
+    a = await applicantLogin(code, phone);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "เข้าสู่ระบบไม่สำเร็จ" };
+  }
   if (!a) return { error: "ไม่พบรหัสผู้สมัครนี้ในรายชื่อ กรุณาติดต่องานสหการ" };
   if (!a.department_id) return { error: "ยังไม่ได้กำหนดแผนกวิชาของนักเรียน กรุณาติดต่องานสหการ" };
   redirect("/shop");

@@ -6,7 +6,17 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run && vitest run --config vitest.integration.config.mts",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "test:e2e": "playwright test",
+    "test:regression": "npm run test:unit && npm run test:integration && npm run test:e2e",
+    "test:load": "node load-tests/run-load-test.mjs",
+    "test:stress": "node load-tests/run-stress-test.mjs",
+    "test:spike": "node load-tests/run-spike-test.mjs",
+    "test:soak": "node load-tests/run-soak-test.mjs",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "next": "16.5.0",
@@ -17,15 +27,18 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "autocannon": "^9.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

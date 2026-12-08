@@ -10,7 +10,12 @@ export async function staffLoginAction(_prev: unknown, form: FormData) {
   const u = String(form.get("username") ?? "").trim();
   const p = String(form.get("password") ?? "");
   if (!u || !p) return { error: "กรอกชื่อผู้ใช้และรหัสผ่าน" };
-  const s = await staffLogin(u, p);
+  let s;
+  try {
+    s = await staffLogin(u, p);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "เข้าสู่ระบบไม่สำเร็จ" };
+  }
   if (!s) return { error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
   redirect("/staff");
 }

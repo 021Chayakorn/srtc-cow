@@ -38,6 +38,22 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
     [items, lines],
   );
   const total = chosen.reduce((s, { it, line }) => s + Number(it.unit_price) * line.qty, 0);
+  const requiredCount = items.filter((it) => it.is_required).length;
+  const selectedRequiredCount = chosen.filter(({ it }) => it.is_required).length;
+  const sections = [
+    {
+      id: "required-items",
+      title: "รายการจำเป็น",
+      description: "รายการที่กำหนดให้ผู้สั่งจองทุกคน",
+      items: items.filter((it) => it.is_required),
+    },
+    {
+      id: "optional-items",
+      title: "รายการเพิ่มเติม",
+      description: "เลือกเพิ่มได้ตามความต้องการ",
+      items: items.filter((it) => !it.is_required),
+    },
+  ].filter((section) => section.items.length > 0);
 
   const review = () => {
     if (!chosen.length) return setWarn("กรุณาเลือกอย่างน้อย 1 รายการ");
@@ -51,108 +67,128 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
 
   return (
     <>
-      <div className="space-y-3">
-        {items.map((it) => {
-          const line = lines[it.catalog_item_id];
-          const price = Number(it.unit_price);
-          const selected = !!line?.qty;
-          const needsSize = selected && it.size_required && !line?.size;
-
-          return (
-            <div
-              key={it.catalog_item_id}
-              className={`card transition ${selected ? "border-blue-600 bg-white" : ""}`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className="text-base font-bold leading-snug text-slate-900 sm:text-lg">
-                      {it.product_name}
-                    </h3>
-                    {it.is_required && (
-                      <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-700">
-                        จำเป็น
-                      </span>
-                    )}
+      <div className="space-y-5">
+        {sections.length === 0 ? (
+          <p role="status" className="text-center font-semibold text-slate-700">
+            ไม่มีรายการสินค้าในแผนกนี้
+          </p>
+        ) : (
+          <div className="space-y-5">
+            {sections.map((section) => (
+              <section key={section.id} aria-labelledby={section.id} className="space-y-3">
+                <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-2">
+                  <div>
+                    <h3 id={section.id} className="text-lg font-bold text-slate-900">{section.title}</h3>
+                    <p className="text-sm text-slate-700">{section.description}</p>
                   </div>
-                  <div className="tnum mt-0.5 text-sm font-medium text-slate-600 sm:text-base">
-                    {money(price)} บาท / {it.unit}
-                  </div>
-                  {it.note && <p className="mt-1 text-xs text-amber-800 sm:text-sm">{it.note}</p>}
+                  <span className="tnum text-sm font-semibold text-slate-700">{section.items.length} รายการ</span>
                 </div>
+                <div className="space-y-3">
+                  {section.items.map((it) => {
+                    const line = lines[it.catalog_item_id];
+                    const price = Number(it.unit_price);
+                    const selected = !!line?.qty;
+                    const needsSize = selected && it.size_required && !line?.size;
 
-                {/* ปุ่มเพิ่ม-ลด กระชับแต่กดง่ายบนมือถือ */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label={`ลดจำนวน ${it.product_name}`}
-                    onClick={() => setQty(it, (line?.qty ?? 0) - 1)}
-                    disabled={!selected}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
-                  >
-                    <IconMinus size={20} />
-                  </button>
-                  <div className="tnum w-9 text-center text-xl font-bold text-slate-900">
-                    {line?.qty ?? 0}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`เพิ่มจำนวน ${it.product_name}`}
-                    onClick={() => setQty(it, (line?.qty ?? 0) + 1)}
-                    disabled={(line?.qty ?? 0) >= it.max_qty}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-900 bg-blue-700 text-white active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
-                  >
-                    <IconPlus size={20} />
-                  </button>
-                </div>
-              </div>
+                    return (
+                      <div
+                        key={it.catalog_item_id}
+                        className={`card transition ${selected ? "border-blue-600 bg-white" : ""}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="text-base font-bold leading-snug text-slate-900 sm:text-lg">
+                                {it.product_name}
+                              </h3>
+                              {it.is_required && (
+                                <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-700">
+                                  จำเป็น
+                                </span>
+                              )}
+                            </div>
+                            <div className="tnum mt-0.5 text-sm font-medium text-slate-600 sm:text-base">
+                              {money(price)} บาท / {it.unit}
+                            </div>
+                            {it.note && <p className="mt-1 text-xs text-amber-800 sm:text-sm">{it.note}</p>}
+                          </div>
 
-              {selected && it.sizes.length > 0 && (
-                <div className="mt-3 border-t border-slate-100 pt-3">
-                  <div className="mb-2 flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-700">
-                      เลือก{it.size_kind === "LETTER" ? "ไซซ์" : "เบอร์"}
-                      {it.size_required && <span className="text-red-600"> *</span>}
-                    </span>
-                    {needsSize && <span className="text-xs font-semibold text-amber-700">ยังไม่ได้เลือก</span>}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {it.sizes.map((s) => {
-                      const isPicked = line.size === s;
-                      return (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setSize(it.catalog_item_id, s)}
-                          className={`inline-flex min-h-11 min-w-13 items-center justify-center gap-1 rounded-lg border px-3 text-base font-semibold transition active:scale-95 ${
-                            isPicked
-                              ? "border-blue-700 bg-blue-700 text-white"
-                              : "border-slate-300 bg-white text-slate-800 hover:border-blue-400"
-                          }`}
-                        >
-                          {isPicked && <IconCheck size={15} />}
-                          <span>{s}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`ลดจำนวน ${it.product_name}`}
+                              onClick={() => setQty(it, (line?.qty ?? 0) - 1)}
+                              disabled={!selected}
+                              className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
+                            >
+                              <IconMinus size={20} />
+                            </button>
+                            <div className="tnum w-9 text-center text-xl font-bold text-slate-900">
+                              {line?.qty ?? 0}
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={`เพิ่มจำนวน ${it.product_name}`}
+                              onClick={() => setQty(it, (line?.qty ?? 0) + 1)}
+                              disabled={(line?.qty ?? 0) >= it.max_qty}
+                              className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-900 bg-blue-700 text-white active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
+                            >
+                              <IconPlus size={20} />
+                            </button>
+                          </div>
+                        </div>
 
-              {selected && (
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm">
-                  <span className="text-slate-500">
-                    {line.qty} {it.unit}
-                    {line.size ? ` · ไซซ์ ${line.size}` : ""}
-                  </span>
-                  <span className="tnum text-base font-bold text-blue-900">
-                    {money(price * line.qty)} บาท
-                  </span>
+                        {selected && it.sizes.length > 0 && (
+                          <div className="mt-3 border-t border-slate-100 pt-3">
+                            <div className="mb-2 flex items-center justify-between text-sm">
+                              <span className="font-semibold text-slate-700">
+                                เลือก{it.size_kind === "LETTER" ? "ไซซ์" : "เบอร์"}
+                                {it.size_required && <span className="text-red-600"> *</span>}
+                              </span>
+                              {needsSize && <span className="text-xs font-semibold text-amber-700">ยังไม่ได้เลือก</span>}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {it.sizes.map((s) => {
+                                const isPicked = line.size === s;
+                                return (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => setSize(it.catalog_item_id, s)}
+                                    className={`inline-flex min-h-11 min-w-13 items-center justify-center gap-1 rounded-lg border px-3 text-base font-semibold transition active:scale-95 ${
+                                      isPicked
+                                        ? "border-blue-700 bg-blue-700 text-white"
+                                        : "border-slate-300 bg-white text-slate-800 hover:border-blue-400"
+                                    }`}
+                                  >
+                                    {isPicked && <IconCheck size={15} />}
+                                    <span>{s}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {selected && (
+                          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm">
+                            <span className="text-slate-500">
+                              {line.qty} {it.unit}
+                              {line.size ? ` · ไซซ์ ${line.size}` : ""}
+                            </span>
+                            <span className="tnum text-base font-bold text-blue-900">
+                              {money(price * line.qty)} บาท
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              </section>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* แถบรวมยอดติดขอบล่าง เหมาะกับมือถือ */}
@@ -166,7 +202,27 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
           )}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-md text-slate-500">รวม {chosen.length} รายการ</div>
+              <div className="text-sm font-semibold text-slate-700">เลือกแล้ว {chosen.length} รายการ</div>
+              <div className="mt-1 flex items-center gap-2">
+                {requiredCount > 0 && (
+                  <div
+                    role="progressbar"
+                    aria-label="รายการจำเป็นที่เลือกแล้ว"
+                    aria-valuemin={0}
+                    aria-valuemax={requiredCount}
+                    aria-valuenow={selectedRequiredCount}
+                    className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200"
+                  >
+                    <div
+                      className="h-full bg-blue-700"
+                      style={{ width: `${(selectedRequiredCount / requiredCount) * 100}%` }}
+                    />
+                  </div>
+                )}
+                <span className="text-xs font-medium text-slate-700">
+                  {requiredCount > 0 ? `รายการจำเป็น ${selectedRequiredCount}/${requiredCount}` : "ไม่มีรายการจำเป็น"}
+                </span>
+              </div>
               <div className="tnum truncate text-xl font-bold text-slate-900 sm:text-2xl">
                 {money(total)} <span className="text-sm font-semibold">บาท</span>
               </div>

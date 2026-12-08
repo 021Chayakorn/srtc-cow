@@ -41,18 +41,50 @@ export default async function ShopPage() {
         </div>
       </div>
 
-      <main className="mx-auto max-w-3xl space-y-3 px-4 py-4 sm:px-6 sm:py-5">
+      <main className="mx-auto max-w-3xl space-y-5 px-4 py-4 sm:px-6 sm:py-6">
         {!data ? (
           <Alert kind="error">
             ยังไม่มีใบสั่งจองสำหรับแผนกวิชานี้ กรุณาติดต่องานสหการ โรงอาหาร
           </Alert>
         ) : (
           <>
-            <div className="flex items-baseline justify-between px-0.5">
-              <h2 className="text-sm font-bold text-slate-600">
-                รายการสินค้า ({data.items.length} รายการ)
-              </h2>
-            </div>
+            <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
+              <div className="border-b border-blue-100 bg-blue-50/60 px-4 py-4 sm:px-6">
+                <span className="inline-flex items-center rounded-full border border-blue-200 bg-white px-3 py-1 text-xs font-bold text-blue-900">
+                  ขั้นตอนที่ 1 จาก 3
+                </span>
+                <h2 className="mt-2 text-lg font-bold text-slate-900 sm:text-xl">
+                  เลือกสินค้าและจำนวนที่ต้องการ
+                </h2>
+                <p className="mt-1 text-sm text-slate-700">
+                  รายการจำเป็นถูกเลือกไว้ให้แล้ว สามารถปรับจำนวนและเลือกไซซ์ก่อนตรวจสอบรายการ
+                </p>
+              </div>
+              <ol aria-label="ขั้นตอนการสั่งจอง" className="grid grid-cols-3 divide-x divide-slate-200">
+                {[
+                  { number: "1", label: "เลือกสินค้า", active: true },
+                  { number: "2", label: "ตรวจสอบรายการ", active: false },
+                  { number: "3", label: "ชำระเงิน", active: false },
+                ].map((step) => (
+                  <li
+                    key={step.number}
+                    aria-current={step.active ? "step" : undefined}
+                    className="flex items-center justify-center gap-2 px-2 py-3 text-center sm:gap-2.5 sm:py-4"
+                  >
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                      step.active ? "bg-blue-700 text-white" : "border border-slate-300 bg-white text-slate-700"
+                    }`}>
+                      {step.number}
+                    </span>
+                    <span className={`text-xs font-semibold sm:text-sm ${
+                      step.active ? "text-blue-900" : "text-slate-700"
+                    }`}>
+                      {step.label}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
             <ShopClient items={data.items} />
           </>
         )}

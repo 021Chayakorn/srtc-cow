@@ -2,6 +2,7 @@ import Link from "next/link";
 import { baht, thaiDateTime } from "@/lib/db";
 import { approveSlipAction, rejectSlipAction } from "@/app/staff/actions";
 import { IconAlert, IconCheck, IconZoomIn } from "./icons";
+import { SlipPreview } from "./slip-preview";
 
 export type SlipRow = {
   payment_id: number;
@@ -21,11 +22,10 @@ export function SlipCard({ s, duplicates = [] }: { s: SlipRow; duplicates?: stri
   return (
     <article className="card p-4 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row">
-        <a
-          href={`/api/file/${s.slip_file_id}`}
-          target="_blank"
-          rel="noreferrer"
-          className="group mx-auto shrink-0 sm:mx-0"
+        <SlipPreview
+          fileId={s.slip_file_id}
+          alt={`สลิปของ ${s.full_name}`}
+          className="group mx-auto block shrink-0 cursor-zoom-in sm:mx-0"
         >
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 transition group-hover:border-blue-500">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -40,7 +40,7 @@ export function SlipCard({ s, duplicates = [] }: { s: SlipRow; duplicates?: stri
             <IconZoomIn size={16} />
             <span>ดูเต็มรูป</span>
           </div>
-        </a>
+        </SlipPreview>
 
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
           <div className="space-y-2">

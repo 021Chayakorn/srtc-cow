@@ -19,6 +19,7 @@ import {
 import { logoutAction, choosePaymentAction, cancelOrderAction } from "../../actions";
 import SlipUpload from "./slip-upload";
 import SaveQr from "./save-qr";
+import Countdown from "./countdown";
 
 export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
   const { orderNo } = await params;
@@ -69,6 +70,7 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
             {o.expires_at && (
               <Alert kind="warn">
                 กรุณาชำระภายใน <b className="tnum">{thaiDateTime(o.expires_at)}</b>
+                <Countdown expiresAt={new Date(o.expires_at).toISOString()} />
               </Alert>
             )}
 

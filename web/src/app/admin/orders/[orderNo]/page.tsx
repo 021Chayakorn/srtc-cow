@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { orderByNo, orderItems } from "@/lib/orders";
 import { query, baht, thaiDateTime } from "@/lib/db";
 import { StatusBadge, Alert } from "@/components/ui";
+import { SlipPreview } from "@/components/slip-preview";
 import { IconArrowLeft, IconCheck, IconPackage, IconReceipt } from "@/components/icons";
 import { confirmCashAction, markPickedUpAction } from "@/app/staff/actions";
 import { adminCancelOrderAction, extendOrderAction } from "../../actions";
@@ -145,9 +146,13 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
                 </div>
                 {p.reject_reason && <div className="mt-1 text-xs font-semibold text-red-700">เหตุผล: {p.reject_reason}</div>}
                 {p.slip_file_id && (
-                  <a href={`/api/file/${p.slip_file_id}`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-blue-700 underline">
+                  <SlipPreview
+                    fileId={p.slip_file_id}
+                    alt={`สลิปใบสั่งจอง ${o.order_no}`}
+                    className="mt-1 inline-block text-xs font-semibold text-blue-700 underline"
+                  >
                     ดูรูปสลิป
-                  </a>
+                  </SlipPreview>
                 )}
               </div>
             ))}

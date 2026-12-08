@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { IconAlert, IconCheckCircle, IconGraduation, IconInfo } from "./icons";
+import Image from "next/image";
+import { IconAlert, IconCheckCircle, IconInfo } from "./icons";
 
 export const STATUS_LABEL: Record<string, string> = {
   DRAFT: "ร่าง",
@@ -52,15 +53,17 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const box = size === "lg" ? "h-12 w-12 rounded-xl" : size === "sm" ? "h-9 w-9 rounded-lg" : "h-10 w-10 rounded-lg";
-  const px = size === "lg" ? 26 : size === "sm" ? 18 : 22;
+  const px = size === "lg" ? 80 : size === "sm" ? 44 : 56;
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center bg-blue-900 text-white ${box}`}
-      aria-hidden="true"
-    >
-      <IconGraduation size={px} />
-    </span>
+    <Image
+      src="/srtc-logo.png"
+      alt="ตราวิทยาลัยเทคนิคสุราษฎร์ธานี"
+      width={px}
+      height={px}
+      priority
+      className="shrink-0 object-contain"
+      style={{ width: px, height: px }}
+    />
   );
 }
 

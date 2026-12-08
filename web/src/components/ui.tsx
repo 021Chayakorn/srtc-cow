@@ -53,7 +53,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function BrandMark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const px = size === "lg" ? 80 : size === "sm" ? 44 : 56;
+  const px = size === "lg" ? 120 : size === "sm" ? 44 : 56;
   return (
     <Image
       src="/srtc-logo.png"

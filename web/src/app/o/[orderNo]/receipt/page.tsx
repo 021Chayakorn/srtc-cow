@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getApplicant, getStaff } from "@/lib/auth";
 import { orderByNo, orderItems } from "@/lib/orders";
 import { baht, thaiDateTime, one } from "@/lib/db";
+import { BrandMark } from "@/components/ui";
 import PrintButton from "./print-button";
 
 export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/receipt">) {
@@ -24,6 +25,9 @@ export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/re
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="rounded-xl border border-slate-800 bg-white p-5 sm:p-8 print:rounded-none print:border">
         <div className="border-b border-slate-200 pb-4 text-center">
+          <div className="mb-2 flex justify-center">
+            <BrandMark size="lg" />
+          </div>
           <div className="text-lg font-bold text-slate-900">วิทยาลัยเทคนิคสุราษฎร์ธานี</div>
           <div className="text-sm text-slate-600">กิจกรรมส่งเสริมสหการ</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">ใบเสร็จรับเงิน</div>

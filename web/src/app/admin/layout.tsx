@@ -58,7 +58,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           <div className="ml-auto flex items-center gap-2.5">
             <span className="hidden text-sm font-medium text-slate-600 sm:inline">{me.fullName}</span>
             <form action={staffLogoutAction}>
-              <button className="btn-ghost btn-sm">ออก</button>
+              <button className="btn-danger btn-sm border border-red-800">ออกจากระบบ</button>
             </form>
           </div>
         </div>

@@ -71,7 +71,7 @@ export default async function AdminUsers() {
                 เข้าระบบล่าสุด: {u.last_login_at ? new Date(u.last_login_at).toLocaleString("th-TH") : "-"}
               </span>
               <span className="ml-auto">
-                <button formAction={deleteStaffAction} className="btn-danger btn-sm" name="id" value={u.id}>
+                <button formAction={deleteStaffAction} className="btn-danger btn-sm">
                   ปิดใช้งาน
                 </button>
               </span>

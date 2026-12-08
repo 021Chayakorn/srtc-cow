@@ -1,54 +1,141 @@
 import Link from "next/link";
 import { query } from "@/lib/db";
+import { IconArrowLeft } from "@/components/icons";
 
-export default async function AdminCatalogs() {
-  const rows = await query<{ id: number; code: string; name_th: string; items: number; depts: string | null; note: string | null }>(
+export default async function AdminCatalogs({ searchParams }: PageProps<"/admin/catalogs">) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const normalizedQuery = q.toLowerCase();
+  const rows = await query<{
+    id: number;
+    code: string;
+    name_th: string;
+    items: number;
+    depts: string | null;
+    note: string | null;
+    level_code: string;
+  }>(
     `SELECT c.id, c.code, c.name_th, c.note,
             (SELECT count(*) FROM catalog_item WHERE catalog_id=c.id AND is_active)::int AS items,
             (SELECT string_agg(d.code || ' ' || d.name_th, ', ' ORDER BY d.code)
                FROM catalog_department cd JOIN department d ON d.id=cd.department_id
-              WHERE cd.catalog_id=c.id) AS depts
+              WHERE cd.catalog_id=c.id) AS depts,
+            COALESCE((SELECT CASE WHEN count(DISTINCT l.code)=1 THEN min(l.code) ELSE 'OTHER' END
+                        FROM catalog_department cd
+                        JOIN department d ON d.id=cd.department_id
+                        JOIN education_level l ON l.id=d.level_id
+                       WHERE cd.catalog_id=c.id), 'OTHER') AS level_code
        FROM catalog c
        JOIN academic_year ay ON ay.id=c.academic_year_id AND ay.is_active
       ORDER BY c.code`,
   );
+
+  const filteredRows = normalizedQuery
+    ? rows.filter((row) =>
+        [row.code, row.name_th, row.depts ?? "", row.note ?? ""]
+          .some((value) => value.toLowerCase().includes(normalizedQuery)),
+      )
+    : rows;
+
+  const groups = [
+    { id: "pwc", code: "PWC", title: "ปวช.", description: "ประกาศนียบัตรวิชาชีพ" },
+    { id: "pws", code: "PWS", title: "ปวส.", description: "ประกาศนียบัตรวิชาชีพชั้นสูง" },
+    { id: "other", code: "OTHER", title: "ระดับอื่น", description: "หลักสูตรอื่นหรือหลายระดับ" },
+  ]
+    .map((group) => ({
+      ...group,
+      rows: filteredRows.filter((row) =>
+        group.code === "OTHER"
+          ? !["PWC", "PWS"].includes(row.level_code)
+          : row.level_code === group.code,
+      ),
+    }))
+    .filter((group) => group.rows.length > 0);
+
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-blue-950">
-        ใบสั่งจองรายแผนก{" "}
-        <span className="tnum ml-1 inline-flex items-center rounded-full bg-blue-100 px-3 py-0.5 text-lg font-bold text-blue-900">
-          {rows.length} ใบ
-        </span>
-      </h1>
-      <div className="table-shell overflow-x-auto">
-        <table className="w-full text-left text-base">
-          <thead className="table-head">
-            <tr>
-              <th className="p-3.5">รหัส</th>
-              <th className="p-3.5">ชื่อใบสั่งจอง</th>
-              <th className="p-3.5">แผนกที่ใช้</th>
-              <th className="p-3.5 text-right">จำนวนรายการ</th>
-              <th className="p-3.5"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((c) => (
-              <tr key={c.id} className="table-row">
-                <td className="tnum p-3.5 font-mono text-sm font-semibold text-slate-600">{c.code}</td>
-                <td className="p-3.5 font-bold text-slate-900">
-                  {c.name_th}
-                  {c.note && <div className="mt-0.5 text-sm font-normal text-slate-500">{c.note}</div>}
-                </td>
-                <td className="p-3.5 text-slate-700">{c.depts}</td>
-                <td className="tnum p-3.5 text-right font-semibold">{c.items}</td>
-                <td className="p-3.5 text-right">
-                  <Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm">แก้ไขรายการ / ราคา</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-blue-950">
+          ใบสั่งจองรายแผนก{" "}
+          <span className="tnum ml-1 inline-flex items-center rounded-full bg-blue-100 px-3 py-0.5 text-lg font-bold text-blue-900">
+            {q ? `${filteredRows.length} / ${rows.length}` : rows.length} ใบ
+          </span>
+        </h1>
+        <Link href="/admin" className="btn-ghost btn-sm">
+          <IconArrowLeft size={16} />
+          <span>กลับแดชบอร์ด</span>
+        </Link>
       </div>
+
+      <form className="card flex flex-wrap items-end gap-3">
+        <div className="min-w-56 flex-1">
+          <label className="label" htmlFor="catalog-search">ค้นหารหัส / ใบสั่งจอง / แผนก</label>
+          <input
+            id="catalog-search"
+            name="q"
+            defaultValue={q}
+            className="input"
+            placeholder="เช่น DEPT-20101 หรือ ช่างยนต์"
+          />
+        </div>
+        <button className="btn-primary w-full  sm:w-auto">ค้นหา</button>
+        {q && <Link href="/admin/catalogs" className="btn-ghost w-full sm:w-auto">รีเซ็ต</Link>}
+      </form>
+
+      {groups.length > 0 && (
+        <nav aria-label="กลุ่มระดับการศึกษา" className="flex flex-wrap gap-2">
+          {groups.map((group) => (
+            <a key={group.id} href={`#${group.id}`} className="btn-ghost btn-sm">
+              {group.title} ({group.rows.length})
+            </a>
+          ))}
+        </nav>
+      )}
+
+      {groups.length === 0 ? (
+        <p role="status" className="card text-center font-medium">
+          ไม่พบใบสั่งจองที่ตรงกับคำค้นหา
+        </p>
+      ) : groups.map((group) => (
+        <section key={group.id} id={group.id} className="scroll-mt-24 space-y-3">
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-slate-900">
+            {group.title}
+            <span className="text-sm font-medium text-slate-700">{group.description}</span>
+            <span className="tnum rounded-full bg-blue-100 px-2.5 py-0.5 text-sm font-bold text-blue-900">
+              {group.rows.length} ใบ
+            </span>
+          </h2>
+          <div className="table-shell overflow-x-auto">
+            <table className="w-full text-left text-base">
+              <thead className="table-head">
+                <tr>
+                  <th className="p-3.5">รหัส</th>
+                  <th className="p-3.5">ชื่อใบสั่งจอง</th>
+                  <th className="p-3.5">แผนกที่ใช้</th>
+                  <th className="p-3.5 text-right">จำนวนรายการ</th>
+                  <th className="p-3.5"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {group.rows.map((c) => (
+                  <tr key={c.id} className="table-row">
+                    <td className="tnum p-3.5 font-mono text-sm font-semibold text-slate-600">{c.code}</td>
+                    <td className="p-3.5 font-bold text-slate-900">
+                      {c.name_th}
+                      {c.note && <div className="mt-0.5 text-sm font-normal text-slate-500">{c.note}</div>}
+                    </td>
+                    <td className="p-3.5 text-slate-700">{c.depts}</td>
+                    <td className="tnum p-3.5 text-right font-semibold">{c.items}</td>
+                    <td className="p-3.5 text-right">
+                      <Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm">แก้ไขรายการ / ราคา</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

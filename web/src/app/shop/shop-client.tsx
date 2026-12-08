@@ -88,7 +88,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
                     aria-label={`ลดจำนวน ${it.product_name}`}
                     onClick={() => setQty(it, (line?.qty ?? 0) - 1)}
                     disabled={!selected}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
                   >
                     <IconMinus size={20} />
                   </button>
@@ -100,7 +100,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
                     aria-label={`เพิ่มจำนวน ${it.product_name}`}
                     onClick={() => setQty(it, (line?.qty ?? 0) + 1)}
                     disabled={(line?.qty ?? 0) >= it.max_qty}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700 text-white active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-900 bg-blue-700 text-white active:scale-95 disabled:opacity-30 sm:h-12 sm:w-12"
                   >
                     <IconPlus size={20} />
                   </button>
@@ -166,7 +166,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
           )}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs text-slate-500">รวม {chosen.length} รายการ</div>
+              <div className="text-md text-slate-500">รวม {chosen.length} รายการ</div>
               <div className="tnum truncate text-xl font-bold text-slate-900 sm:text-2xl">
                 {money(total)} <span className="text-sm font-semibold">บาท</span>
               </div>

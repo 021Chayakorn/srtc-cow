@@ -47,7 +47,7 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
         subtitle={o.order_no}
         right={
           <form action={logoutAction}>
-            <button className="btn-ghost btn-sm">ออก</button>
+            <button className="btn-danger btn-sm border border-red-800">ออกจากระบบ</button>
           </form>
         }
       />

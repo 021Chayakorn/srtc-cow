@@ -27,7 +27,7 @@ export default function StaffLoginForm() {
         {pending ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
       </button>
       <div className="pt-1 text-center">
-        <Link href="/" className="text-sm font-medium text-slate-500 underline underline-offset-4 hover:text-blue-700">
+        <Link href="/" className="text-sm  font-medium text-slate-500 underline underline-offset-4 hover:text-blue-700">
           กลับหน้านักเรียน / ผู้ปกครอง
         </Link>
       </div>

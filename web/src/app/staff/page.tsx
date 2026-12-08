@@ -28,12 +28,12 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
         title="ระบบเจ้าหน้าที่"
         subtitle={`${me.fullName} · ${me.roles.join(", ")}`}
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center  gap-2">
             {me.roles.includes("ADMIN") && (
-              <Link href="/admin" className="btn-primary btn-sm">แอดมิน</Link>
+              <Link href="/admin" className="btn-primary btn-sm border border-black ">Dashboard แอดมิน</Link>
             )}
             <form action={staffLogoutAction}>
-              <button className="btn-ghost btn-sm">ออก</button>
+              <button className="btn-danger btn-sm   border border-black">ออกจากระบบ</button>
             </form>
           </div>
         }

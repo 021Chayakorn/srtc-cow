@@ -23,14 +23,14 @@ export default function LoginForm() {
           className="input tnum py-3.5 text-center text-2xl font-bold tracking-wider"
           required
         />
-        <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
+        <p className="mt-1.5 text-xs sm:text-sm">
           ดูได้จากใบสมัครเรียน (ตัวเลข 11 หลัก)
         </p>
       </div>
 
       <div>
         <label htmlFor="phone" className="label">
-          เบอร์โทรติดต่อ <span className="font-normal text-slate-400">(ไม่บังคับ)</span>
+          เบอร์โทรติดต่อ <span className="font-normal ">(ไม่บังคับ)</span>
         </label>
         <input
           id="phone"
@@ -39,7 +39,7 @@ export default function LoginForm() {
           placeholder="08X-XXX-XXXX"
           className="input tnum text-center text-lg"
         />
-        <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
+        <p className="mt-1.5 text-xs  sm:text-sm">
           เผื่อเจ้าหน้าที่ติดต่อกลับ
         </p>
       </div>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>วัวตัวนึง</title>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    body {
+      background:
+        linear-gradient(to bottom, #87cff3 0 66%, #83c95a 66% 100%);
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    .scene {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cloud {
+      animation: float 9s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    .cloud.two {
+      animation-delay: -4s;
+    }
+
+    .tail-tip {
+      transform-origin: 1180px 430px;
+      animation: wag 1.8s ease-in-out infinite;
+    }
+
+    .ear-left {
+      transform-origin: 520px 330px;
+      animation: ear 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      50% { transform: translateX(18px); }
+    }
+
+    @keyframes wag {
+      50% { transform: rotate(9deg); }
+    }
+
+    @keyframes ear {
+      50%, 58% { transform: rotate(-5deg); }
+    }
+  </style>
+</head>
+<body>
+  <main class="scene" aria-label="ภาพวัวในทุ่งหญ้า">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="title description">
+      <title id="title">วัวตัวนึงในทุ่งหญ้า</title>
+      <desc id="description">ภาพวาดวัวลายดำขาวยืนอยู่ใต้ท้องฟ้าสีฟ้า</desc>
+
+      <!-- ท้องฟ้าและเมฆ -->
+      <g fill="#fff" opacity=".92">
+        <g class="cloud">
+          <circle cx="245" cy="145" r="42"/>
+          <circle cx="292" cy="128" r="58"/>
+          <circle cx="352" cy="150" r="43"/>
+          <rect x="235" y="145" width="128" height="48" rx="24"/>
+        </g>
+        <g class="cloud two" transform="translate(770 30)">
+          <circle cx="245" cy="145" r="34"/>
+          <circle cx="286" cy="128" r="47"/>
+          <circle cx="338" cy="149" r="38"/>
+          <rect x="238" y="145" width="112" height="42" rx="21"/>
+        </g>
+      </g>
+
+      <!-- ดวงอาทิตย์ -->
+      <circle cx="1450" cy="140" r="72" fill="#ffe27a"/>
+      <circle cx="1450" cy="140" r="55" fill="#fff0a8"/>
+
+      <!-- เนินหญ้า -->
+      <path d="M0 650 C220 590 390 615 560 650 C760 690 960 575 1180 625 C1370 668 1470 630 1600 610 L1600 900 L0 900 Z" fill="#69b64c"/>
+      <path d="M0 730 C220 670 390 725 580 700 C800 670 1000 730 1180 700 C1380 665 1490 700 1600 680 L1600 900 L0 900 Z" fill="#58a744"/>
+
+      <!-- หญ้า -->
+      <g fill="none" stroke="#3d842f" stroke-width="8" stroke-linecap="round">
+        <path d="M110 765 q18 -55 12 -110 M122 650 q35 12 48 42"/>
+        <path d="M300 790 q-5 -70 22 -120 M315 675 q28 12 42 50"/>
+        <path d="M1380 755 q-8 -58 -32 -95 M1370 670 q32 22 50 55"/>
+        <path d="M1510 760 q5 -68 -18 -112 M1498 655 q-26 25 -34 58"/>
+      </g>
+
+      <!-- ก้านและดอกไม้ -->
+      <g>
+        <path d="M165 810 q15 -80 38 -125" fill="none" stroke="#4b9638" stroke-width="9"/>
+        <circle cx="205" cy="682" r="18" fill="#fff"/>
+        <circle cx="205" cy="682" r="7" fill="#f6c948"/>
+        <path d="M1425 820 q-10 -70 16 -125" fill="none" stroke="#4b9638" stroke-width="9"/>
+        <circle cx="1442" cy="690" r="18" fill="#f7e4ef"/>
+        <circle cx="1442" cy="690" r="7" fill="#d99c6b"/>
+      </g>
+
+      <!-- หาง -->
+      <g class="tail-tip">
+        <path d="M1160 440 C1250 390 1308 445 1295 520 C1288 565 1328 590 1345 635"
+              fill="none" stroke="#f8f4e8" stroke-width="38" stroke-linecap="round"/>
+        <path d="M1318 605 q38 10 46 45 q-42 17 -67 -10 z" fill="#3b3b3b"/>
+      </g>
+
+      <!-- ขาหลัง -->
+      <g fill="#f8f4e8" stroke="#303030" stroke-width="8" stroke-linejoin="round">
+        <path d="M1040 610 C1030 700 1020 760 1012 825 L1124 825 C1120 750 1125 682 1138 610 Z"/>
+        <path d="M1008 817 h130 l-8 35 h-133 z" fill="#303030"/>
+        <path d="M555 610 C550 680 542 750 532 825 L645 825 C642 750 650 680 660 610 Z"/>
+        <path d="M528 817 h128 l-8 35 H523 z" fill="#303030"/>
+      </g>
+
+      <!-- ตัววัว -->
+      <path d="M430 420
+               C500 330 670 300 840 325
+               C1030 350 1165 390 1190 500
+               C1210 600 1115 675 950 675
+               C780 675 610 662 470 625
+               C370 598 360 500 430 420 Z"
+            fill="#fffaf0" stroke="#303030" stroke-width="10"/>
+
+      <!-- ลายตัววัว -->
+      <g fill="#3b3b3b">
+        <path d="M600 350 C660 320 765 316 815 358 C846 384 815 438 775 448 C730 460 690 430 678 395 C668 370 635 365 600 350 Z"/>
+        <path d="M990 390 C1045 355 1140 395 1175 455 C1190 482 1178 530 1138 550 C1088 575 1038 540 1045 492 C1050 448 1020 422 990 390 Z"/>
+        <path d="M505 505 C555 468 618 486 648 530 C668 558 652 605 610 628 C555 625 510 612 480 582 Z"/>
+        <path d="M790 580 C830 535 898 540 924 586 C942 618 925 655 878 665 L796 662 Z"/>
+      </g>
+
+      <!-- ขาหน้า -->
+      <g fill="#fffaf0" stroke="#303030" stroke-width="8" stroke-linejoin="round">
+        <path d="M455 610 C440 690 425 755 418 825 L525 825 C530 750 548 680 560 625 Z"/>
+        <path d="M417 817 h116 l-7 35 H410 z" fill="#303030"/>
+        <path d="M1040 605 C1035 685 1025 755 1018 825 L1125 825 C1128 745 1140 674 1150 600 Z"/>
+        <path d="M1014 817 h118 l-7 35 h-119 z" fill="#303030"/>
+      </g>
+
+      <!-- หัว -->
+      <g>
+        <path d="M390 390
+                 C330 350 285 365 260 420
+                 C235 475 270 575 345 612
+                 C410 645 480 620 510 560
+                 C540 500 505 420 390 390 Z"
+              fill="#fffaf0" stroke="#303030" stroke-width="10"/>
+
+        <!-- ลายที่หัว -->
+        <path d="M350 370 C390 348 448 366 470 410 C490 450 468 492 430 500 C394 508 365 484 350 450 C338 422 330 392 350 370 Z"
+              fill="#3b3b3b"/>
+        <path d="M272 512 C300 475 350 485 370 525 C388 558 366 604 330 610 C292 606 258 576 272 512 Z"
+              fill="#3b3b3b"/>
+
+        <!-- เขา -->
+        <path d="M336 365 C310 310 315 275 355 248 C350 300 375 320 390 365 Z"
+              fill="#d8b06b" stroke="#303030" stroke-width="8"/>
+        <path d="M438 365 C460 312 450 275 420 250 C420 300 398 322 390 365 Z"
+              fill="#d8b06b" stroke="#303030" stroke-width="8"/>
+
+        <!-- หู -->
+        <g class="ear-left">
+          <path d="M300 390 C238 360 205 390 222 440 C238 468 276 462 315 430 Z"
+                fill="#fffaf0" stroke="#303030" stroke-width="9"/>
+          <path d="M280 404 C250 392 230 402 242 430 C252 446 272 438 290 425 Z"
+                fill="#e7b7a4"/>
+        </g>
+        <path d="M438 388 C500 358 538 386 518 438 C500 468 462 458 424 430 Z"
+              fill="#fffaf0" stroke="#303030" stroke-width="9"/>
+        <path d="M455 405 C488 392 508 402 494 430 C484 446 466 438 448 425 Z"
+              fill="#e7b7a4"/>
+
+        <!-- ตา -->
+        <ellipse cx="312" cy="446" rx="10" ry="14" fill="#303030"/>
+        <ellipse cx="432" cy="446" rx="10" ry="14" fill="#303030"/>
+        <circle cx="309" cy="441" r="3" fill="#fff"/>
+        <circle cx="429" cy="441" r="3" fill="#fff"/>
+
+        <!-- จมูกและปาก -->
+        <path d="M278 520 C300 485 410 485 438 526 C450 558 425 620 354 628 C288 618 255 564 278 520 Z"
+              fill="#eab2a0" stroke="#303030" stroke-width="9"/>
+        <ellipse cx="315" cy="550" rx="10" ry="14" fill="#303030"/>
+        <ellipse cx="398" cy="550" rx="10" ry="14" fill="#303030"/>
+        <path d="M326 585 C348 598 374 598 392 584" fill="none" stroke="#303030" stroke-width="7" stroke-linecap="round"/>
+      </g>
+
+      <!-- เงาวัว -->
+      <ellipse cx="805" cy="852" rx="510" ry="32" fill="#4d9137" opacity=".42"/>
+      <ellipse cx="805" cy="842" rx="430" ry="18" fill="#2f6e2b" opacity=".18"/>
+    </svg>
+  </main>
+</body>
+</html>

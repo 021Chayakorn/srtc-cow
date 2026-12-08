@@ -14,25 +14,25 @@ export default async function Home() {
         <div className="mb-3 flex justify-center">
           <BrandMark size="lg" />
         </div>
-        <h1 className="text-2xl font-bold leading-snug text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-bold leading-snug  sm:text-2xl">
           ระบบสั่งจองเครื่องแบบ
           <br />
           และอุปกรณ์การเรียน
         </h1>
       </div>
 
-      <div className="card p-5 sm:p-6">
+      <div className="card p-3 sm:p-6">
         <LoginForm />
       </div>
 
-      <p className="mt-4 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm text-red-600 underline underline-offset-4">
         หากไม่พบชื่อ กรุณาติดต่องานสหการ โรงอาหาร
       </p>
 
       <div className="mt-6 text-center">
         <Link
           href="/staff/login"
-          className="text-sm font-medium text-slate-500 underline underline-offset-4 hover:text-blue-700"
+          className="text-sm text-black font-medium  underline underline-offset-4 hover:text-blue-700"
         >
           สำหรับครูและเจ้าหน้าที่
         </Link>

@@ -22,7 +22,7 @@ export default async function ShopPage() {
         subtitle={year?.label}
         right={
           <form action={logoutAction}>
-            <button className="btn-ghost btn-sm">ออก</button>
+            <button className="btn-danger btn-sm border border-red-800">ออกจากระบบ</button>
           </form>
         }
       />

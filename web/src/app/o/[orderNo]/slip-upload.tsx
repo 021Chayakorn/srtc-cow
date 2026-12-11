@@ -17,7 +17,7 @@ export default function SlipUpload({
   const [name, setName] = useState<string | null>(null);
   const [state, action, pending] = useActionState(
     uploadSlipAction,
-    null as { error?: string; ok?: boolean } | null,
+    null as Awaited<ReturnType<typeof uploadSlipAction>> | null,
   );
 
   if (!open) {
@@ -43,13 +43,29 @@ export default function SlipUpload({
           <span className="mt-2 text-base font-semibold text-slate-800">
             {name ?? "กดเพื่อเลือกรูปสลิป"}
           </span>
+          <span className="mt-1 text-xs text-slate-500">รับเฉพาะไฟล์รูป JPG, PNG, WEBP</span>
           <input
             type="file"
             name="slip"
-            accept="image/*,application/pdf"
+            accept="image/jpeg,image/png,image/webp"
             required
             className="sr-only"
-            onChange={(e) => setName(e.target.files?.[0]?.name ?? null)}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f && !["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
+                e.target.value = "";
+                setName(null);
+                alert("แนบได้เฉพาะไฟล์รูปภาพ (JPG, PNG, WEBP) เท่านั้น");
+                return;
+              }
+              if (f && f.size > 8 * 1024 * 1024) {
+                e.target.value = "";
+                setName(null);
+                alert("รูปใหญ่เกิน 8 MB กรุณาแคปหน้าจอสลิปแล้วแนบรูปที่แคปแทน");
+                return;
+              }
+              setName(f?.name ?? null);
+            }}
           />
         </label>
       </div>

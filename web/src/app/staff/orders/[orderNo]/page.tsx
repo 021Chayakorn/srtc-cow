@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getStaff } from "@/lib/auth";
-import { orderByNo, orderItems } from "@/lib/orders";
+import { orderByNo, orderItems, pickupHistory } from "@/lib/orders";
+import { IssuePanel } from "@/components/issue-panel";
 import { baht, thaiDateTime } from "@/lib/db";
 import { Header, StatusBadge } from "@/components/ui";
 import { IconArrowLeft, IconReceipt } from "@/components/icons";
@@ -12,7 +13,9 @@ export default async function StaffOrderView({ params }: PageProps<"/staff/order
   const { orderNo } = await params;
   const o = await orderByNo(orderNo);
   if (!o) notFound();
-  const items = await orderItems(o.id);
+  const [items, pickups] = await Promise.all([orderItems(o.id), pickupHistory(o.id)]);
+  const shownStatus = o.status === "PAID" && items.some((i) => i.issued_qty > 0) ? "PARTIAL" : o.status;
+  const canIssue = me.roles.some((r) => r === "ADMIN" || r === "ISSUER");
 
   return (
     <div className="min-h-dvh">
@@ -35,7 +38,7 @@ export default async function StaffOrderView({ params }: PageProps<"/staff/order
             </div>
             <div className="mt-0.5 text-xs text-slate-500">สั่งเมื่อ {thaiDateTime(o.created_at)}</div>
           </div>
-          <StatusBadge status={o.status} />
+          <StatusBadge status={shownStatus} />
         </div>
 
         <div className="table-shell overflow-x-auto">
@@ -66,6 +69,8 @@ export default async function StaffOrderView({ params }: PageProps<"/staff/order
             </tfoot>
           </table>
         </div>
+
+        <IssuePanel orderId={o.id} status={o.status} items={items} history={pickups} canIssue={canIssue} />
 
         {o.receipt_no && (
           <div className="card flex flex-wrap items-center justify-between gap-3">

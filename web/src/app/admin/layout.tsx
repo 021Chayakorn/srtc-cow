@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/auth";
 import { one } from "@/lib/db";
@@ -39,6 +40,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       items: [
         { href: "/admin/users", label: "ผู้ใช้เจ้าหน้าที่", icon: "shield" },
         { href: "/admin/settings", label: "ตั้งค่า", icon: "settings" },
+        { href: "/admin/data", label: "รีเซ็ต / นำเข้ารายชื่อ", icon: "refresh" },
         { href: "/admin/backup", label: "สำรอง / กู้คืน", icon: "database" },
       ],
     },
@@ -51,14 +53,15 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           <AdminNav groups={groups} variant="trigger" />
           <Link href="/admin" className="flex items-center gap-2.5">
             <BrandMark size="sm" />
-            <span className="text-lg font-bold text-slate-900">
+            <span className="whitespace-nowrap text-lg font-bold text-slate-900">
               ระบบแอดมิน <span className="hidden font-normal text-slate-400 sm:inline">· งานสหการ</span>
             </span>
           </Link>
           <div className="ml-auto flex items-center gap-2.5">
+            <ThemeToggle />
             <span className="hidden text-sm font-medium text-slate-600 sm:inline">{me.fullName}</span>
             <form action={staffLogoutAction}>
-              <button className="btn-danger btn-sm border border-red-800">ออกจากระบบ</button>
+              <button className="btn-danger btn-sm border border-red-800"><span>ออก<span className="hidden sm:inline">จากระบบ</span></span></button>
             </form>
           </div>
         </div>

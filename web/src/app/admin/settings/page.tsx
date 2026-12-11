@@ -14,7 +14,6 @@ const FILE_TYPES = [
   { v: "image/jpeg", l: "รูป JPG" },
   { v: "image/png", l: "รูป PNG" },
   { v: "image/webp", l: "รูป WEBP" },
-  { v: "application/pdf", l: "ไฟล์ PDF" },
 ];
 
 async function setting<T>(key: string) {
@@ -22,15 +21,18 @@ async function setting<T>(key: string) {
   return { value: (r?.value ?? {}) as T, updated_at: r?.updated_at };
 }
 
-function Card({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
+function Card({ title, desc, open = false, children }: { title: string; desc?: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <section className="card">
-      <div className="mb-4 border-b border-slate-100 pb-3">
-        <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-        {desc && <p className="mt-0.5 text-sm text-slate-500">{desc}</p>}
-      </div>
-      {children}
-    </section>
+    <details className="card group" open={open}>
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <div>
+          <h2 className="text-base font-bold text-slate-900">{title}</h2>
+          {desc && <p className="mt-0.5 text-sm text-slate-500">{desc}</p>}
+        </div>
+        <span className="mt-1 text-slate-400 transition group-open:rotate-180" aria-hidden>▾</span>
+      </summary>
+      <div className="mt-3 border-t border-slate-100 pt-3">{children}</div>
+    </details>
   );
 }
 
@@ -47,14 +49,15 @@ export default async function AdminSettings() {
 
   const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 16) : "");
   const ymd = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : "");
-  const accept = slip.value.accept ?? ["image/jpeg", "image/png", "application/pdf"];
+  const accept = (slip.value.accept ?? ["image/jpeg", "image/png"]).filter((t) => t.startsWith("image/"));
 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">ตั้งค่าระบบ</h1>
 
+      <div className="grid items-start gap-4 xl:grid-cols-2">
       {year && (
-        <Card title={`ปีการศึกษา ${year.year_be}`} desc="ช่วงเวลาเปิดสั่งจอง อายุใบสั่งจอง และวันนัดรับของ">
+        <Card title={`ปีการศึกษา ${year.year_be}`} desc="ช่วงเวลาเปิดสั่งจอง อายุใบสั่งจอง และวันนัดรับของ" open>
           <form action={saveYearAction} className="grid gap-3.5 sm:grid-cols-2">
             <input type="hidden" name="id" value={year.id} />
             <div>
@@ -171,6 +174,7 @@ export default async function AdminSettings() {
           <div className="sm:col-span-2"><button className="btn-primary">บันทึกความปลอดภัย</button></div>
         </form>
       </Card>
+      </div>
 
       <details className="card">
         <summary className="cursor-pointer text-base font-bold text-slate-700 hover:text-blue-800">

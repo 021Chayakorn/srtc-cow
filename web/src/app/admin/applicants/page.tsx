@@ -1,4 +1,7 @@
-import { applicantTable, departments } from "@/lib/staff-data";
+import { applicantPage, departments } from "@/lib/staff-data";
+import { Pager } from "@/components/pager";
+import { InstantSearch } from "@/components/instant-search";
+import { deptOptions, levelShort } from "@/lib/level";
 import { query } from "@/lib/db";
 import { StatusBadge } from "@/components/ui";
 import { IconPlus } from "@/components/icons";
@@ -9,7 +12,15 @@ export default async function AdminApplicants({ searchParams }: PageProps<"/admi
   const depts = await departments();
   const deptId = typeof sp.dept === "string" && sp.dept ? Number(sp.dept) : null;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim() : null;
-  const rows = deptId || q ? await applicantTable({ departmentId: deptId, q, limit: 300 }) : [];
+  const data = await applicantPage({ departmentId: deptId, q, page: Number(sp.page) || 1, pageSize: 30 });
+  const rows = data.rows;
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams();
+    if (deptId) p.set("dept", String(deptId));
+    if (q) p.set("q", q);
+    if (n > 1) p.set("page", String(n));
+    return `/admin/applicants?${p.toString()}`;
+  };
   const moves = await query<{ full_name: string; from_name: string | null; to_name: string | null; created_at: string; staff_name: string | null }>(
     `SELECT a.full_name, df.name_th AS from_name, dt.name_th AS to_name, cl.created_at, s.full_name AS staff_name
        FROM department_change_log cl
@@ -24,20 +35,7 @@ export default async function AdminApplicants({ searchParams }: PageProps<"/admi
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">นักเรียน / ย้ายแผนก</h1>
 
-      <form className="card flex flex-wrap items-end gap-3">
-        <div className="min-w-56 flex-1">
-          <label className="label" htmlFor="dept">แผนกวิชา</label>
-          <select id="dept" name="dept" defaultValue={deptId ?? ""} className="input">
-            <option value="">— เลือกแผนก —</option>
-            {depts.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name_th}</option>)}
-          </select>
-        </div>
-        <div className="min-w-52 flex-1">
-          <label className="label" htmlFor="q">ชื่อ / รหัสผู้สมัคร</label>
-          <input id="q" name="q" defaultValue={q ?? ""} className="input" placeholder="เช่น สมชาย หรือ 201017" />
-        </div>
-        <button className="btn-primary w-full sm:w-auto">ค้นหา</button>
-      </form>
+      <InstantSearch depts={deptOptions(depts)} />
 
       <details className="card">
         <summary className="flex cursor-pointer items-center gap-2 text-base font-bold text-blue-800">
@@ -50,7 +48,7 @@ export default async function AdminApplicants({ searchParams }: PageProps<"/admi
           <div>
             <label className="label">แผนกวิชา</label>
             <select name="department_id" className="input" required>
-              {depts.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name_th}</option>)}
+              {depts.map((d) => <option key={d.id} value={d.id}>{levelShort(d.level_name)} {d.code} · {d.name_th}</option>)}
             </select>
           </div>
           <div><label className="label">เบอร์โทร</label><input name="phone" className="input" /></div>
@@ -59,53 +57,62 @@ export default async function AdminApplicants({ searchParams }: PageProps<"/admi
         </form>
       </details>
 
+      {rows.length === 0 && <p className="card text-center text-slate-500">ไม่พบนักเรียนตามเงื่อนไขนี้</p>}
       {rows.length > 0 && (
-        <div className="table-shell overflow-x-auto">
-          <table className="w-full text-left text-sm sm:text-base">
-            <thead className="table-head">
-              <tr>
-                <th className="p-3">ชื่อ-นามสกุล</th>
-                <th className="p-3">รหัส</th>
-                <th className="p-3">แผนกปัจจุบัน</th>
-                <th className="p-3">สถานะ</th>
-                <th className="w-[30rem] p-3">ย้ายไปแผนกใหม่</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.applicant_id} className="table-row align-top">
-                  <td className="p-3 font-semibold text-slate-900">
-                    {!r.is_paid && <span className="mr-1 font-bold text-red-600">*</span>}
-                    {r.full_name}
-                  </td>
-                  <td className="tnum p-3 font-mono text-xs sm:text-sm">{r.applicant_code}</td>
-                  <td className="p-3 text-slate-600">{r.dept_code} {r.dept_name}</td>
-                  <td className="p-3">
-                    {r.status ? <StatusBadge status={r.status} /> : <span className="text-slate-400">ยังไม่สั่ง</span>}
-                  </td>
-                  <td className="p-3">
-                    <form action={moveDepartmentAction} className="flex flex-wrap items-center gap-2">
+        <>
+          <Pager page={data.page} pages={data.pages} total={data.total} pageSize={data.pageSize} href={pageHref} unit="คน" />
+          <p className="text-xs text-slate-500">
+            ย้ายแผนกได้เฉพาะระดับชั้นเดียวกัน (ปวช. ↔ ปวช., ปวส. ↔ ปวส.) · <span className="font-bold text-red-600">*</span> = ยังไม่ชำระเงิน
+          </p>
+          <ul className="table-shell max-h-[62vh] divide-y divide-slate-100 overflow-y-auto">
+            {rows.map((r) => {
+              const same = depts.filter((d) => d.level_id === r.level_id && d.id !== r.department_id);
+              return (
+                <li key={r.applicant_id} className="flex flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-semibold text-slate-900">
+                        {!r.is_paid && <span className="mr-1 font-bold text-red-600">*</span>}
+                        {r.full_name}
+                      </span>
+                      {r.status ? <StatusBadge status={r.status} /> : <span className="text-xs text-slate-400">ยังไม่สั่ง</span>}
+                    </div>
+                    <div className="tnum truncate text-xs text-slate-500">
+                      {r.applicant_code} · <b className="text-slate-700">{levelShort(r.level_name)}</b> {r.dept_code} {r.dept_name ?? "ไม่ระบุแผนก"}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <form action={moveDepartmentAction} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
                       <input type="hidden" name="applicantId" value={r.applicant_id} />
-                      <select name="departmentId" className="input btn-sm w-52" defaultValue="">
-                        <option value="" disabled>เลือกแผนกใหม่</option>
-                        {depts.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name_th}</option>)}
+                      <select
+                        name="departmentId"
+                        className="input btn-sm min-w-0 flex-1 sm:w-56 sm:flex-none"
+                        defaultValue=""
+                        required
+                        aria-label={`ย้ายแผนก ${r.full_name}`}
+                        disabled={same.length === 0}
+                      >
+                        <option value="" disabled>
+                          {same.length ? `ย้ายไปแผนก (${levelShort(r.level_name)})` : "ไม่มีแผนกระดับเดียวกัน"}
+                        </option>
+                        {same.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name_th}</option>)}
                       </select>
-                      <input name="reason" placeholder="เหตุผล" className="input btn-sm w-40" />
-                      <button className="btn-primary btn-sm">ย้าย</button>
+                      <input name="reason" placeholder="เหตุผล" className="input btn-sm w-28 min-w-0 flex-1 sm:w-32 sm:flex-none" />
+                      <button className="btn-primary btn-sm" disabled={same.length === 0}>ย้าย</button>
                     </form>
-                  </td>
-                  <td className="p-3 text-right">
                     <form action={deleteApplicantAction}>
                       <input type="hidden" name="id" value={r.applicant_id} />
                       <button className="btn-ghost btn-sm text-red-700 hover:border-red-300 hover:bg-red-50">ปิดใช้งาน</button>
                     </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {data.pages > 1 && (
+            <Pager page={data.page} pages={data.pages} total={data.total} pageSize={data.pageSize} href={pageHref} unit="คน" />
+          )}
+        </>
       )}
 
       <section className="card space-y-2.5">

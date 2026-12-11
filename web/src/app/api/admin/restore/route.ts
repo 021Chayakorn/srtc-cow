@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { requireStaff, audit } from "@/lib/auth";
+import { sanitizeDump } from "@/lib/sql-dump";
 
 const DSN = process.env.DATABASE_URL ?? "postgres://srtc:srtc_dev_password@localhost:5432/srtc";
 const MAX_DUMP_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -36,17 +37,17 @@ export async function POST(req: Request) {
   if (!/CREATE TABLE|COPY |INSERT INTO/i.test(sql)) return new Response("ไฟล์นี้ไม่ใช่ไฟล์สำรองฐานข้อมูล", { status: 400 });
 
   // ป้องกัน psql meta-command เช่น \! (shell execution), \i, \copy ที่อาจแฝงในไฟล์ SQL
-  if (/^\s*\\(?![.\r\n])/m.test(sql)) {
-    return new Response("ไม่อนุญาตให้มีคำสั่งพิเศษ (psql meta-command) ในไฟล์สำรอง", { status: 400 });
-  }
+  // (ข้อมูลในบล็อก COPY เช่น \N ไม่นับ และตัด \restrict / transaction_timeout ของ pg_dump 17 ออก)
+  const clean = sanitizeDump(sql);
+  if (!clean.ok) return new Response(`${clean.error} (บรรทัด ${clean.line})`, { status: 400 });
 
   const out: string = await new Promise((resolve) => {
-    const child = spawn("psql", ["--set", "ON_ERROR_STOP=on", "--quiet", DSN]);
+    const child = spawn("psql", ["--set", "ON_ERROR_STOP=on", "--single-transaction", "--quiet", DSN]);
     let err = "";
     child.stderr.on("data", (c: Buffer) => (err += c.toString()));
     child.on("error", () => resolve("ERR:ไม่พบคำสั่ง psql บนเซิร์ฟเวอร์"));
     child.on("close", (code) => resolve(code === 0 ? "OK" : `ERR:${err.slice(0, 500)}`));
-    child.stdin.write(sql);
+    child.stdin.write(clean.sql);
     child.stdin.end();
   });
 

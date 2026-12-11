@@ -5,6 +5,11 @@ import { baht, thaiDateTime, one } from "@/lib/db";
 import { BrandMark } from "@/components/ui";
 import PrintButton from "./print-button";
 
+/** ค่าประมาณความสูง (px) ตอนพิมพ์ — A4 สูง 297mm ≈ 1123px หักขอบ 2×10mm เหลือ ≈ 1047px */
+const RECEIPT_PAGE_PX = 990;
+const RECEIPT_BASE_PX = 750; // วัดจริง: ส่วนคงที่ ≈ 728px
+const RECEIPT_ROW_PX = 46; // วัดจริง: แถวละ ≈ 44px
+
 export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/receipt">) {
   const me = await getApplicant();
   const staff = await getStaff();
@@ -23,11 +28,20 @@ export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/re
     [o.id],
   );
 
+  // ย่อให้พอดีกระดาษ A4 หน้าเดียวเสมอ (ประมาณความสูงจากจำนวนรายการ; ปรับละเอียดอีกชั้นด้วย FitToPage)
+  const est = RECEIPT_BASE_PX + items.length * RECEIPT_ROW_PX;
+  const fit = Math.min(1, RECEIPT_PAGE_PX / est);
+
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
-      <div className="rounded-xl border border-slate-800 bg-white p-5 sm:p-8 print:rounded-none print:border">
+    <div className="receipt-page mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-8">
+      <div
+        id="receipt-sheet"
+        className="receipt-sheet rounded-xl border border-slate-800 bg-white p-5 sm:p-8 print:rounded-none print:border"
+      >
+        {/* ตอนพิมพ์ย่อขนาดตัวอักษรฐาน (rem) ทั้งใบ — ระยะ/ตัวอักษรย่อตามกันหมด เลยไม่ล้นไปหน้า 2 */}
+        <style>{`@media print { html { font-size: ${(16 * fit).toFixed(2)}px !important; } }`}</style>
         <div className="border-b border-slate-200 pb-4 text-center">
-          <div className="mb-2 flex justify-center">
+          <div className="receipt-logo mb-2 flex justify-center">
             <BrandMark size="lg" />
           </div>
           <div className="text-lg font-bold text-slate-900">วิทยาลัยเทคนิคสุราษฎร์ธานี</div>
@@ -80,12 +94,13 @@ export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/re
           </p>
         )}
 
-        <div className="mt-8 text-center text-sm sm:text-base">
-          <div>ลงชื่อ ...........................................</div>
-          <div className="text-slate-600">เจ้าหน้าที่การเงิน</div>
+        <div className="mt-10 flex justify-center text-sm sm:text-base">
+          <div className="space-y-2 text-center leading-relaxed">
+            <div>ลงชื่อ ...........................................</div>
+            <div className="pl-10">(...........................................)</div>
+            <div>ตำแหน่ง ...........................................</div>
+          </div>
         </div>
-
-        <div className="mt-6 text-center text-xs text-slate-400">DEVELOP BY UKC_TEAM</div>
       </div>
 
       <PrintButton backHref={`/o/${o.order_no}`} />

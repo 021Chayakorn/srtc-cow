@@ -11,6 +11,7 @@ import {
   IconPackage,
   IconReceipt,
 } from "@/components/icons";
+import { BarRows, ColumnChart, Legend, ProgressRows, StackedBar } from "@/components/charts";
 
 function TodoCard({
   href, icon, label, count, unit, tone,
@@ -44,6 +45,14 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
     </div>
   );
 }
+
+const STATUS_LEGEND = [
+  { label: "รับของแล้ว", className: "bg-emerald-800" },
+  { label: "ชำระแล้ว", className: "bg-emerald-500" },
+  { label: "รอตรวจสลิป", className: "bg-blue-500" },
+  { label: "รอชำระ", className: "bg-amber-400" },
+  { label: "ยังไม่สั่งจอง", className: "bg-slate-200" },
+];
 
 export default async function AdminDashboard() {
   const d = await dashboard();
@@ -97,6 +106,22 @@ export default async function AdminDashboard() {
             sub={`ยกเลิก ${d.sum.cancelled} ใบ`}
           />
         </div>
+        <div className="card space-y-2 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-slate-700">สถานะนักเรียนทั้งหมด</span>
+            <Legend items={STATUS_LEGEND} />
+          </div>
+          <StackedBar
+            height="h-5"
+            segments={[
+              { label: "รับของแล้ว", value: d.sum.picked_up, className: "bg-emerald-800" },
+              { label: "ชำระแล้ว", value: d.sum.paid_orders - d.sum.picked_up, className: "bg-emerald-500" },
+              { label: "รอตรวจสลิป", value: d.sum.slip_review, className: "bg-blue-500" },
+              { label: "รอชำระ", value: d.sum.pending, className: "bg-amber-400" },
+              { label: "ยังไม่สั่งจอง", value: Math.max(0, d.sum.applicants - d.sum.ordered_applicants), className: "bg-slate-200" },
+            ]}
+          />
+        </div>
       </section>
 
       <section className="space-y-3">
@@ -104,112 +129,67 @@ export default async function AdminDashboard() {
           <h2 className="text-lg font-bold text-slate-900">ความคืบหน้าแต่ละแผนก</h2>
           <Link href="/admin/orders" className="btn-ghost btn-sm">ดูรายคนทุกแผนก</Link>
         </div>
-        <div className="table-shell overflow-x-auto">
-          <table className="w-full text-left text-sm sm:text-base">
-            <thead className="table-head">
-              <tr>
-                <th className="p-3">แผนกวิชา</th>
-                <th className="w-60 p-3">ความคืบหน้า</th>
-                <th className="p-3 text-right">สั่งจอง</th>
-                <th className="p-3 text-right">รายได้</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.byDept.map((r) => {
-                const p = r.applicants ? Math.round((r.paid / r.applicants) * 100) : 0;
-                return (
-                  <tr key={r.dept_code} className="table-row">
-                    <td className="p-3 font-semibold text-slate-900">
-                      <span className="tnum mr-1.5 font-mono text-xs text-slate-500">{r.dept_code}</span>
-                      {r.dept_name}
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                          <div className="h-full rounded-full bg-emerald-600" style={{ width: `${p}%` }} />
-                        </div>
-                        <span className="tnum w-24 text-right text-xs font-medium text-slate-600 sm:text-sm">
-                          {r.paid}/{r.applicants} ({p}%)
-                        </span>
-                      </div>
-                    </td>
-                    <td className="tnum p-3 text-right">{r.orders}</td>
-                    <td className="tnum p-3 text-right font-semibold text-slate-900">{baht(r.revenue)}</td>
-                    <td className="p-3 text-right">
-                      <Link href={`/admin/orders?dept=${r.dept_code}`} className="btn-ghost btn-sm">ดูรายคน</Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="card space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Legend items={[
+              { label: "ชำระแล้ว", className: "bg-emerald-500" },
+              { label: "สั่งแล้ว รอชำระ/ตรวจสลิป", className: "bg-amber-400" },
+              { label: "ยังไม่ชำระ", className: "border border-slate-300 bg-slate-50" },
+            ]} />
+            <span className="text-xs text-slate-500">กดแผนกเพื่อดูรายคน</span>
+          </div>
+          <div className="-mx-1 max-h-[55vh] overflow-y-auto px-1 lg:max-h-none lg:overflow-visible">
+          <ProgressRows
+            columns={2}
+            rows={d.byDept.map((r) => ({
+              key: r.dept_code ?? r.dept_name ?? "-",
+              sub: r.dept_code ?? undefined,
+              label: r.dept_name ?? "ไม่ระบุแผนก",
+              done: r.paid,
+              pending: Math.max(0, r.orders - r.paid),
+              total: r.applicants,
+              href: r.dept_code ? `/admin/orders?dept=${r.dept_code}` : undefined,
+            }))}
+          />
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="card space-y-2 p-4">
+          <h2 className="text-base font-bold text-slate-900">รายได้รายวัน (14 วันล่าสุด)</h2>
+          <ColumnChart
+            data={[...d.daily].reverse().map((r) => ({
+              label: new Date(r.d).toLocaleDateString("th-TH", { day: "numeric", month: "short" }),
+              value: Number(r.amount),
+              title: `${new Date(r.d).toLocaleDateString("th-TH", { dateStyle: "medium" })}: ${baht(r.amount)} บาท (${r.cnt} ใบ)`,
+            }))}
+            valueLabel={(v) => baht(v)}
+          />
+        </div>
+        <div className="card space-y-2 p-4">
+          <h2 className="text-base font-bold text-slate-900">สินค้าขายดี (ชำระแล้ว)</h2>
+          {d.topProducts.length ? (
+            <BarRows
+              rows={d.topProducts.map((p) => ({
+                key: p.product_name,
+                label: p.product_name,
+                total: Number(p.amount),
+                right: `${baht(p.amount)}`,
+                segments: [{ label: `${p.qty} ชิ้น`, value: Number(p.amount), className: "bg-blue-600" }],
+              }))}
+            />
+          ) : (
+            <p className="py-8 text-center text-sm text-slate-500">ยังไม่มีข้อมูล</p>
+          )}
         </div>
       </section>
 
       <details className="card">
-        <summary className="cursor-pointer text-lg font-bold text-slate-900 hover:text-blue-700">
-          รายงานละเอียด (สินค้าขายดี / รายได้รายวัน / ยอดแยกไซซ์)
+        <summary className="cursor-pointer text-base font-bold text-slate-900 hover:text-blue-700">
+          ยอดสั่งแยกไซซ์ ต่อแผนก (ตาราง)
         </summary>
-
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          <div>
-            <h3 className="mb-2 text-base font-bold text-slate-900">สินค้าขายดี (ชำระแล้ว)</h3>
-            <div className="table-shell overflow-x-auto">
-              <table className="w-full text-left text-sm sm:text-base">
-                <thead className="table-head">
-                  <tr>
-                    <th className="p-2.5">สินค้า</th>
-                    <th className="p-2.5 text-right">จำนวน</th>
-                    <th className="p-2.5 text-right">ยอดเงิน</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.topProducts.map((p) => (
-                    <tr key={p.product_name} className="table-row">
-                      <td className="p-2.5">{p.product_name}</td>
-                      <td className="tnum p-2.5 text-right">{p.qty}</td>
-                      <td className="tnum p-2.5 text-right font-medium">{baht(p.amount)}</td>
-                    </tr>
-                  ))}
-                  {!d.topProducts.length && (
-                    <tr><td className="p-4 text-center text-slate-500" colSpan={3}>ยังไม่มีข้อมูล</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="mb-2 text-base font-bold text-slate-900">รายได้รายวัน (14 วันล่าสุด)</h3>
-            <div className="table-shell overflow-x-auto">
-              <table className="w-full text-left text-sm sm:text-base">
-                <thead className="table-head">
-                  <tr>
-                    <th className="p-2.5">วันที่</th>
-                    <th className="p-2.5 text-right">ใบ</th>
-                    <th className="p-2.5 text-right">ยอดเงิน</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.daily.map((r) => (
-                    <tr key={r.d} className="table-row">
-                      <td className="p-2.5">{new Date(r.d).toLocaleDateString("th-TH", { dateStyle: "medium" })}</td>
-                      <td className="tnum p-2.5 text-right">{r.cnt}</td>
-                      <td className="tnum p-2.5 text-right font-medium">{baht(r.amount)}</td>
-                    </tr>
-                  ))}
-                  {!d.daily.length && (
-                    <tr><td className="p-4 text-center text-slate-500" colSpan={3}>ยังไม่มีข้อมูล</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <h3 className="mb-2 mt-6 text-base font-bold text-slate-900">ยอดสั่งแยกไซซ์ ต่อแผนก</h3>
-        <div className="table-shell max-h-96 overflow-auto">
+        <div className="table-shell mt-3 max-h-96 overflow-auto">
           <table className="w-full text-left text-sm sm:text-base">
             <thead className="table-head sticky top-0">
               <tr>

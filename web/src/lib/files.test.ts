@@ -39,14 +39,14 @@ describe("files", () => {
     it("rejects disallowed MIME types", async () => {
       const txtFile = new File(["hello"], "notes.txt", { type: "text/plain" });
 
-      await expect(saveUpload(txtFile)).rejects.toThrow("รองรับเฉพาะรูปภาพ (JPG, PNG) หรือ PDF");
+      await expect(saveUpload(txtFile)).rejects.toThrow("รองรับเฉพาะไฟล์รูปภาพ");
       expect(mockWriteFile).not.toHaveBeenCalled();
     });
 
     it("rejects spoofed MIME type whose magic bytes do not match", async () => {
       const fakePng = new File(["<script>alert(1)</script>"], "evil.png", { type: "image/png" });
 
-      await expect(saveUpload(fakePng)).rejects.toThrow("เนื้อหาไฟล์ไม่ตรงกับชนิดไฟล์ที่รองรับ");
+      await expect(saveUpload(fakePng)).rejects.toThrow("ไม่ใช่รูปภาพจริง");
       expect(mockWriteFile).not.toHaveBeenCalled();
     });
 
@@ -74,15 +74,26 @@ describe("files", () => {
       expect(params?.[4]).toBe(expectedSha);
     });
 
-    it("uses .pdf extension for application/pdf uploads", async () => {
+    it("rejects PDF slips (images only)", async () => {
       const file = new File(["%PDF-1.7"], "slip.pdf", { type: "application/pdf" });
+      await expect(saveUpload(file)).rejects.toThrow("รองรับเฉพาะไฟล์รูปภาพ");
+      expect(mockWriteFile).not.toHaveBeenCalled();
+    });
+
+    it("rejects a fake image whose bytes are not an image", async () => {
+      const file = new File(["%PDF-1.7 not an image"], "slip.jpg", { type: "image/jpeg" });
+      await expect(saveUpload(file)).rejects.toThrow("ไม่ใช่รูปภาพจริง");
+    });
+
+    it("uses .jpg extension for JPEG uploads", async () => {
+      const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "slip.jpeg", { type: "image/jpeg" });
       mockMkdir.mockResolvedValueOnce(undefined);
       mockWriteFile.mockResolvedValueOnce(undefined);
       mockOne.mockResolvedValueOnce({ id: "file-uuid-2" });
 
       await expect(saveUpload(file)).resolves.toBe("file-uuid-2");
       const params = mockOne.mock.calls[0][1];
-      expect(params?.[0]).toMatch(/\.pdf$/);
+      expect(params?.[0]).toMatch(/\.jpg$/);
     });
   });
 

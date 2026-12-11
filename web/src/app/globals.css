@@ -223,6 +223,33 @@ body {
 }
 
 @media print {
+  /* A4 หน้าเดียว ไม่มีหัว/ท้ายกระดาษ (วันที่/URL) ของเบราว์เซอร์ */
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body > * {
+    min-height: 0 !important;
+  }
+  .receipt-page {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 10mm !important;
+  }
+  .receipt-sheet {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .receipt-sheet .receipt-logo img {
+    width: 4.5rem !important;
+    height: 4.5rem !important;
+  }
   .no-print { display: none !important; }
   body {
     background: #ffffff !important;
@@ -251,4 +278,198 @@ body {
 [class*="bg-stone-50"],
 [class*="bg-stone-100"] {
   background-color: #ffffff !important;
+}
+
+/* ======================================================================
+   ธีมมืด (สลับด้วยปุ่ม ThemeToggle → <html data-theme="dark">)
+   โทนสีเดียวกับ bbsrtc.ukcteam.com — สลับค่าชุดสีของ Tailwind ทั้งชุด
+   จึงใช้ได้ทุกหน้าโดยไม่ต้องแก้ทีละหน้า (ตอนพิมพ์ใช้ธีมสว่างเสมอ)
+   ====================================================================== */
+.theme-toggle {
+  border-color: #d1d5db;
+  background: #ffffff;
+  color: #334155;
+}
+.theme-toggle:hover {
+  background: #f1f5f9;
+}
+
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --background: #0a0e17;
+    --surface: #131926;
+    --raised: #1b2332;
+    --foreground: #edf1f8;
+    --muted: #a3aec2;
+    --border: #263040;
+    --brand: #5b9bff;
+    --brand-hover: #7cb0ff;
+
+    --color-white: #ffffff;
+    --color-slate-50: #1b2332;
+    --color-slate-100: #1f2838;
+    --color-slate-200: #263040;
+    --color-slate-300: #3a465a;
+    --color-slate-400: #6b7689;
+    --color-slate-500: #8a94a6;
+    --color-slate-600: #a3aec2;
+    --color-slate-700: #c3cbd9;
+    --color-slate-800: #dbe1ec;
+    --color-slate-900: #edf1f8;
+    --color-slate-950: #f5f7fb;
+
+    --color-blue-50: #14233b;
+    --color-blue-100: #172a47;
+    --color-blue-200: #1f3a63;
+    --color-blue-300: #2c5394;
+    --color-blue-400: #4a85e8;
+    --color-blue-500: #5b9bff;
+    --color-blue-600: #4d8ff5;
+    --color-blue-700: #3d7ff0;
+    --color-blue-800: #8bb8ff;
+    --color-blue-900: #b5d1ff;
+    --color-blue-950: #dbe8ff;
+
+    --color-red-50: #2e141a;
+    --color-red-100: #3a1820;
+    --color-red-200: #5a2530;
+    --color-red-300: #7a3340;
+    --color-red-400: #ff7d88;
+    --color-red-500: #ff6b78;
+    --color-red-600: #e5484d;
+    --color-red-700: #ff8a94;
+    --color-red-800: #ffa3ab;
+    --color-red-900: #ffc2c7;
+
+    --color-emerald-50: #0e2a1f;
+    --color-emerald-100: #12352a;
+    --color-emerald-200: #1d4a37;
+    --color-emerald-500: #3dd68c;
+    --color-emerald-600: #2fbf78;
+    --color-emerald-700: #5ee0a0;
+    --color-emerald-800: #86e9b8;
+    --color-emerald-900: #aef0cf;
+
+    --color-amber-50: #2b2110;
+    --color-amber-100: #382a12;
+    --color-amber-200: #4d3a14;
+    --color-amber-300: #6b501a;
+    --color-amber-400: #f0b429;
+    --color-amber-500: #f0b429;
+    --color-amber-700: #ffd166;
+    --color-amber-800: #ffdc85;
+    --color-amber-900: #ffe6a8;
+  }
+
+  [data-theme="dark"] body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  [data-theme="dark"] :focus-visible {
+    outline-color: #5b9bff;
+  }
+
+  /* พื้นขาว → พื้นการ์ดมืด (ตัวอักษรสีขาวบนปุ่มยังขาวเหมือนเดิม) */
+  [data-theme="dark"] .bg-white {
+    background-color: var(--surface);
+  }
+  [data-theme="dark"] .text-black {
+    color: var(--foreground);
+  }
+  [data-theme="dark"] .border-black {
+    border-color: #3a465a;
+  }
+
+  /* กฎ "ตัวอักษรกลางเป็นสีดำ / พื้นกลางเป็นสีขาว" ด้านบน → กลับด้านในธีมมืด */
+  [data-theme="dark"] [class*="text-slate-"],
+  [data-theme="dark"] [class*="text-gray-"],
+  [data-theme="dark"] [class*="text-zinc-"],
+  [data-theme="dark"] [class*="text-neutral-"],
+  [data-theme="dark"] [class*="text-stone-"] {
+    color: var(--foreground) !important;
+  }
+  [data-theme="dark"] [class*="bg-slate-50"],
+  [data-theme="dark"] [class*="bg-slate-100"],
+  [data-theme="dark"] [class*="bg-gray-50"],
+  [data-theme="dark"] [class*="bg-gray-100"],
+  [data-theme="dark"] [class*="bg-zinc-50"],
+  [data-theme="dark"] [class*="bg-zinc-100"],
+  [data-theme="dark"] [class*="bg-neutral-50"],
+  [data-theme="dark"] [class*="bg-neutral-100"],
+  [data-theme="dark"] [class*="bg-stone-50"],
+  [data-theme="dark"] [class*="bg-stone-100"] {
+    background-color: var(--surface) !important;
+  }
+
+  /* คอมโพเนนต์ */
+  [data-theme="dark"] .card {
+    border-color: var(--border);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  [data-theme="dark"] .input {
+    border-color: #3a465a;
+    background: var(--raised);
+    color: var(--foreground);
+  }
+  [data-theme="dark"] .input::placeholder {
+    color: #6b7689;
+  }
+  [data-theme="dark"] .input:focus {
+    border-color: #5b9bff;
+    box-shadow: 0 0 0 3px rgba(91, 155, 255, 0.2);
+  }
+  [data-theme="dark"] .label {
+    color: var(--foreground);
+  }
+  [data-theme="dark"] .btn-primary {
+    background-color: #5b9bff;
+    color: #04142e;
+  }
+  [data-theme="dark"] .btn-primary:hover {
+    background-color: #7cb0ff;
+  }
+  [data-theme="dark"] .btn-ok {
+    background-color: #1f9d63;
+  }
+  [data-theme="dark"] .btn-ok:hover {
+    background-color: #23b371;
+  }
+  [data-theme="dark"] .btn-danger {
+    background-color: #d93f4c;
+  }
+  [data-theme="dark"] .btn-danger:hover {
+    background-color: #e85461;
+  }
+  [data-theme="dark"] .btn-ghost,
+  [data-theme="dark"] .theme-toggle {
+    background-color: var(--raised);
+    color: var(--foreground);
+    border-color: #3a465a;
+  }
+  [data-theme="dark"] .btn-ghost:hover,
+  [data-theme="dark"] .theme-toggle:hover {
+    background-color: #263040;
+    border-color: #4b586e;
+  }
+  [data-theme="dark"] .table-shell {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+  [data-theme="dark"] .table-head {
+    background: #14233b;
+    color: var(--foreground);
+    border-bottom-color: var(--border);
+  }
+  [data-theme="dark"] .table-row {
+    border-top-color: #1f2838;
+  }
+  [data-theme="dark"] .table-row:hover {
+    background-color: #172a47;
+  }
+  [data-theme="dark"] dialog {
+    background: var(--surface);
+    color: var(--foreground);
+  }
 }

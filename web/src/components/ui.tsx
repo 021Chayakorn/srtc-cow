@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "./theme-toggle";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { IconAlert, IconCheckCircle, IconInfo } from "./icons";
@@ -9,6 +10,7 @@ export const STATUS_LABEL: Record<string, string> = {
   SLIP_REVIEW: "รอตรวจสลิป",
   PAID: "ชำระแล้ว",
   PICKED_UP: "รับของแล้ว",
+  PARTIAL: "จ่ายของไม่ครบ",
   CANCELLED: "ยกเลิก",
 };
 
@@ -24,6 +26,10 @@ const STATUS_STYLE: Record<string, { badge: string; dot: string }> = {
   PAID: {
     badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
     dot: "bg-emerald-600",
+  },
+  PARTIAL: {
+    badge: "bg-amber-50 text-amber-900 border-amber-300",
+    dot: "bg-amber-500",
   },
   PICKED_UP: {
     badge: "bg-slate-100 text-slate-700 border-slate-200",
@@ -88,7 +94,10 @@ export function Header({
             {subtitle && <div className="truncate text-sm text-slate-500">{subtitle}</div>}
           </div>
         </Link>
-        <div className="shrink-0">{right}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle />
+          {right}
+        </div>
       </div>
     </header>
   );

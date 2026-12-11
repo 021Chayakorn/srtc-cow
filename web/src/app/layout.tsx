@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
 import { Credit } from "@/components/ui";
+import { Flash } from "@/components/flash";
+import { THEME_INIT, ThemeSync } from "@/components/theme-toggle";
 
 const notoSansThai = Noto_Sans_Thai({
   subsets: ["thai", "latin"],
@@ -25,8 +28,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" className={`${notoSansThai.variable} h-full`}>
+    <html lang="th" className={`${notoSansThai.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+      </head>
       <body className="flex min-h-full flex-col antialiased">
+        <ThemeSync />
+        <Suspense>
+          <Flash />
+        </Suspense>
         <div className="flex-1">{children}</div>
         <Credit />
       </body>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { redirect } from "next/navigation";
 import { getApplicant } from "@/lib/auth";
 import { BrandMark } from "@/components/ui";
@@ -10,6 +11,9 @@ export default async function Home() {
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-6rem)] max-w-md flex-col justify-center px-4 py-8 sm:px-6">
+      <div className="fixed top-3 right-3 z-30">
+        <ThemeToggle />
+      </div>
       <div className="mb-6 text-center">
         <div className="mb-3 flex justify-center">
           <BrandMark size="lg" />

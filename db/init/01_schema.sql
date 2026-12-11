@@ -266,10 +266,10 @@ CREATE TABLE "order" (
   cancel_reason     text,
   updated_at        timestamptz NOT NULL DEFAULT now()
 );
--- 1 คน มีออเดอร์ที่ยังมีผลได้ 1 ใบต่อปีการศึกษา
+-- 1 คน มีบิลที่ยังไม่ได้ชำระได้ทีละ 1 ใบต่อปีการศึกษา (สั่งเพิ่มหลังชำระ = เปิดบิลใหม่)
 CREATE UNIQUE INDEX order_one_active_per_applicant
   ON "order" (applicant_id, academic_year_id)
-  WHERE status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW','PAID');
+  WHERE status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW');
 CREATE INDEX order_status_idx  ON "order" (status, created_at DESC);
 CREATE INDEX order_expire_idx  ON "order" (expires_at) WHERE status = 'PENDING_PAYMENT';
 

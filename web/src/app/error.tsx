@@ -44,8 +44,11 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         </div>
         <h2 className="text-xl font-bold text-slate-900">เกิดข้อผิดพลาด</h2>
         <p className="text-base text-slate-600">
-          {error.message || "กรุณาลองใหม่อีกครั้ง หรือติดต่องานสหการ โรงอาหาร"}
+          {/[\u0E00-\u0E7F]/.test(error.message ?? "")
+            ? error.message
+            : "ทำรายการไม่สำเร็จ กรุณากด “ลองใหม่” หรือโหลดหน้าใหม่ หากยังไม่ได้กรุณาติดต่องานสหการ"}
         </p>
+        {error.digest && <p className="text-xs text-slate-400">รหัสอ้างอิง: {error.digest}</p>}
         <div className="space-y-2.5 pt-1">
           <button onClick={reset} className="btn-primary w-full">ลองใหม่</button>
           <button onClick={() => window.location.reload()} className="btn-ghost w-full">โหลดหน้าใหม่</button>

@@ -51,45 +51,50 @@ export default async function AdminProducts() {
         </form>
       </details>
 
-      <div className="table-shell overflow-x-auto">
-        <table className="w-full text-left text-sm sm:text-base">
-          <thead className="table-head">
+      <div className="table-shell max-h-[68vh] overflow-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="table-head sticky top-0 z-10">
             <tr>
-              <th className="p-3">สินค้า</th>
-              <th className="p-3">ไซซ์ที่มี</th>
-              <th className="p-3 text-right">ใช้ในใบสั่งจอง</th>
-              <th className="p-3 text-right">ถูกสั่งแล้ว</th>
-              <th className="p-3">สถานะ</th>
-              <th className="p-3"></th>
+              <th className="px-3 py-2">สินค้า</th>
+              <th className="hidden px-3 py-2 md:table-cell">ไซซ์ที่มี</th>
+              <th className="hidden px-3 py-2 text-right sm:table-cell">ใช้ในใบสั่งจอง</th>
+              <th className="hidden px-3 py-2 text-right sm:table-cell">ถูกสั่งแล้ว</th>
+              <th className="px-3 py-2">สถานะ</th>
+              <th className="w-0 px-3 py-2"></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className={`table-row align-top ${p.is_active ? "" : "bg-slate-50 opacity-70"}`}>
-                <td className="p-3">
+                <td className="px-3 py-2">
                   <div className="font-semibold text-slate-900">{p.name_th}</div>
                   <div className="text-xs text-slate-500">{p.sku} · {KIND_LABEL[p.size_kind]} · ต่อ {p.unit}</div>
+                  <div className="tnum text-xs text-slate-500 sm:hidden">ใช้ {p.in_catalogs} ใบ · สั่งแล้ว {p.used}</div>
                 </td>
-                <td className="p-3">
+                <td className="hidden max-w-64 truncate px-3 py-2 md:table-cell" title={p.sizes.map((s) => s.label).join(", ")}>
                   {p.sizes.length ? (
-                    <span className="text-sm text-slate-700">{p.sizes.map((s) => s.label).join(", ")}</span>
+                    <span className="text-sm text-slate-700">
+                      {p.sizes.length > 6
+                        ? `${p.sizes[0].label}–${p.sizes[p.sizes.length - 1].label} (${p.sizes.length} ไซซ์)`
+                        : p.sizes.map((s) => s.label).join(", ")}
+                    </span>
                   ) : (
                     <span className="text-sm text-slate-400">—</span>
                   )}
                 </td>
-                <td className="tnum p-3 text-right">{p.in_catalogs} ใบ</td>
-                <td className="tnum p-3 text-right">{p.used} รายการ</td>
-                <td className="p-3">
+                <td className="tnum hidden whitespace-nowrap px-3 py-2 text-right sm:table-cell">{p.in_catalogs} ใบ</td>
+                <td className="tnum hidden whitespace-nowrap px-3 py-2 text-right sm:table-cell">{p.used} รายการ</td>
+                <td className="px-3 py-2">
                   {p.is_active ? (
                     <span className="badge border-emerald-200 bg-emerald-50 text-emerald-800">เปิดใช้</span>
                   ) : (
                     <span className="badge border-slate-200 bg-slate-100 text-slate-600">ปิดใช้</span>
                   )}
                 </td>
-                <td className="p-3">
+                <td className="relative px-3 py-2">
                   <details>
                     <summary className="btn-ghost btn-sm inline-flex cursor-pointer">แก้ไข</summary>
-                    <div className="mt-2.5 w-80 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="absolute right-2 z-20 mt-2.5 w-80 max-w-[85vw] space-y-3 shadow-lg rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                       <form action={saveProductAction} className="space-y-2">
                         <input type="hidden" name="id" value={p.id} />
                         <div><label className="label text-xs">ชื่อสินค้า</label><input name="name_th" defaultValue={p.name_th} className="input btn-sm" /></div>

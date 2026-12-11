@@ -45,9 +45,21 @@ export default async function AdminUsers() {
         </form>
       </details>
 
-      <div className="space-y-3">
+      <ul className="table-shell max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
         {rows.map((u) => (
-          <form key={u.id} action={saveStaffAction} className={`card grid gap-3 sm:grid-cols-5 ${u.is_active ? "" : "opacity-60"}`}>
+          <li key={u.id} className={u.is_active ? "" : "opacity-60"}>
+          <details className="group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+            <span className="font-semibold text-slate-900">{u.full_name}</span>
+            <span className="font-mono text-xs text-slate-500">@{u.username}</span>
+            <span className="flex flex-wrap gap-1">
+              {u.roles.map((r) => <span key={r} className="badge border-blue-200 bg-blue-50 text-xs text-blue-800">{r}</span>)}
+              {!u.is_active && <span className="badge border-slate-300 bg-slate-100 text-xs text-slate-600">ปิดใช้</span>}
+            </span>
+            <span className="ml-auto text-sm text-blue-700 group-open:hidden">แก้ไข ▾</span>
+            <span className="ml-auto hidden text-sm text-slate-500 group-open:inline">ปิด ▴</span>
+          </summary>
+          <form action={saveStaffAction} className="grid gap-3 border-t border-slate-100 bg-slate-50/60 p-3 sm:grid-cols-5">
             <input type="hidden" name="id" value={u.id} />
             <div><label className="label text-xs">ชื่อผู้ใช้</label><input name="username" defaultValue={u.username} className="input btn-sm" /></div>
             <div><label className="label text-xs">ชื่อ-นามสกุล</label><input name="full_name" defaultValue={u.full_name} className="input btn-sm" /></div>
@@ -77,8 +89,10 @@ export default async function AdminUsers() {
               </span>
             </div>
           </form>
+          </details>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

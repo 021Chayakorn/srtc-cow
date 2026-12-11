@@ -19,9 +19,19 @@ export type OrderRow = {
   is_paid: boolean;
 };
 
-/** คิวสลิปที่รอตรวจ */
-export async function slipQueue() {
-  return query<{
+/** คิวสลิปที่รอตรวจ (แบ่งหน้า + ค้นหาชื่อ/รหัส/เลขใบสั่งจอง) พร้อมเช็กสลิปซ้ำในคำสั่งเดียว */
+export async function slipQueue(opts: { q?: string | null; page?: number; pageSize?: number } = {}) {
+  const { q = null, pageSize = 20 } = opts;
+  const where = `p.status = 'PENDING' AND p.method = 'TRANSFER'
+       AND ($1::text IS NULL OR a.full_name ILIKE '%' || $1 || '%' OR a.applicant_code LIKE $1 || '%' OR o.order_no LIKE '%' || $1 || '%')`;
+  const from = `FROM payment p
+       JOIN "order" o ON o.id = p.order_id
+       JOIN applicant a ON a.id = o.applicant_id`;
+  const totalRow = await query<{ n: number }>(`SELECT count(*)::int AS n ${from} WHERE ${where}`, [q]);
+  const total = totalRow[0]?.n ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, opts.page ?? 1), pages);
+  const rows = await query<{
     payment_id: number;
     order_id: number;
     order_no: string;
@@ -33,18 +43,28 @@ export async function slipQueue() {
     full_name: string;
     dept_name: string | null;
     level_name: string | null;
+    duplicates: string[];
   }>(
     `SELECT p.id AS payment_id, o.id AS order_id, o.order_no, p.amount, p.created_at,
             p.slip_file_id::text, p.slip_ref_no,
-            a.applicant_code, a.full_name, d.name_th AS dept_name, l.name_th AS level_name
-       FROM payment p
-       JOIN "order" o ON o.id = p.order_id
-       JOIN applicant a ON a.id = o.applicant_id
+            a.applicant_code, a.full_name, d.name_th AS dept_name, l.name_th AS level_name,
+            COALESCE((
+              SELECT array_agg(DISTINCT o2.order_no)
+                FROM upload_file f
+                JOIN upload_file g ON g.sha256 = f.sha256 AND g.id <> f.id
+                JOIN payment p2 ON p2.slip_file_id = g.id AND p2.status <> 'VOID'
+                JOIN "order" o2 ON o2.id = p2.order_id AND o2.id <> o.id
+               WHERE f.id = p.slip_file_id
+            ), '{}') AS duplicates
+       ${from}
        LEFT JOIN department d ON d.id = a.department_id
        LEFT JOIN education_level l ON l.id = a.level_id
-      WHERE p.status = 'PENDING' AND p.method = 'TRANSFER'
-      ORDER BY p.created_at`,
+      WHERE ${where}
+      ORDER BY p.created_at
+      LIMIT $2 OFFSET $3`,
+    [q, pageSize, (page - 1) * pageSize],
   );
+  return { rows, total, page, pages, pageSize };
 }
 
 /** ตารางออเดอร์ กรองตามแผนก/สถานะ/คำค้น */
@@ -98,7 +118,7 @@ export async function applicantTable(opts: { departmentId?: number | null; q?: s
     `SELECT a.id AS applicant_id, a.applicant_code, a.full_name, a.phone,
             d.code AS dept_code, d.name_th AS dept_name, l.name_th AS level_name,
             o.order_no, o.status::text, o.total_amount,
-            COALESCE(o.status IN ('PAID','PICKED_UP'), false) AS is_paid
+            EXISTS (SELECT 1 FROM "order" po WHERE po.applicant_id = a.id AND po.status IN ('PAID','PICKED_UP')) AS is_paid
        FROM applicant a
        LEFT JOIN department d ON d.id = a.department_id
        LEFT JOIN education_level l ON l.id = a.level_id
@@ -115,11 +135,99 @@ export async function applicantTable(opts: { departmentId?: number | null; q?: s
   );
 }
 
+export type ApplicantListRow = {
+  applicant_id: number;
+  applicant_code: string;
+  full_name: string;
+  phone: string | null;
+  department_id: number | null;
+  level_id: number | null;
+  dept_code: string | null;
+  dept_name: string | null;
+  level_name: string | null;
+  order_no: string | null;
+  status: string | null;
+  total_amount: string | null;
+  is_paid: boolean;
+};
+
+export type ApplicantPage = {
+  rows: ApplicantListRow[];
+  total: number;
+  page: number;
+  pages: number;
+  pageSize: number;
+  /** จำนวนตามสถานะ (นับจากทุกแถวที่ตรงแผนก/คำค้น ไม่ขึ้นกับแท็บสถานะ) — key "" = ทั้งหมด, "NONE" = ยังไม่สั่ง */
+  counts: Record<string, number>;
+  paid: number;
+  revenue: number;
+};
+
+/** รายชื่อนักเรียน + สถานะสั่งจอง แบบแบ่งหน้าฝั่งฐานข้อมูล (รองรับหลายพันคน) */
+export async function applicantPage(opts: {
+  departmentId?: number | null;
+  q?: string | null;
+  status?: string | null;
+  page?: number;
+  pageSize?: number;
+}): Promise<ApplicantPage> {
+  const { departmentId = null, q = null, status = null, pageSize = 50 } = opts;
+  const base = `WITH base AS (
+    SELECT a.id AS applicant_id, a.applicant_code, a.full_name, a.phone,
+           a.department_id, COALESCE(d.level_id, a.level_id) AS level_id,
+           d.code AS dept_code, d.name_th AS dept_name, l.name_th AS level_name,
+           o.order_no,
+           CASE WHEN o.status = 'PAID' AND EXISTS (SELECT 1 FROM order_item oi WHERE oi.order_id = o.id AND oi.issued_qty > 0)
+                THEN 'PARTIAL' ELSE o.status::text END AS status,
+           o.total_amount,
+           EXISTS (SELECT 1 FROM "order" po WHERE po.applicant_id = a.id AND po.status IN ('PAID','PICKED_UP')) AS is_paid
+      FROM applicant a
+      LEFT JOIN department d ON d.id = a.department_id
+      LEFT JOIN education_level l ON l.id = a.level_id
+      LEFT JOIN LATERAL (
+        SELECT * FROM "order" WHERE applicant_id = a.id AND status <> 'CANCELLED'
+        ORDER BY id DESC LIMIT 1
+      ) o ON true
+     WHERE a.is_active
+       AND ($1::int IS NULL OR a.department_id = $1)
+       AND ($2::text IS NULL OR a.full_name ILIKE '%'||$2||'%' OR a.applicant_code LIKE $2||'%' OR o.order_no LIKE '%'||$2||'%'))`;
+
+  const agg = await query<{ status: string | null; n: number; paid: number; revenue: string | null }>(
+    `${base}
+     SELECT status, count(*)::int AS n, count(*) FILTER (WHERE is_paid)::int AS paid,
+            sum(total_amount) FILTER (WHERE is_paid) AS revenue
+       FROM base GROUP BY status`,
+    [departmentId, q],
+  );
+  const counts: Record<string, number> = { "": 0, NONE: 0 };
+  let paid = 0;
+  let revenue = 0;
+  for (const r of agg) {
+    counts[""] += r.n;
+    counts[r.status ?? "NONE"] = (counts[r.status ?? "NONE"] ?? 0) + r.n;
+    paid += r.paid;
+    revenue += Number(r.revenue ?? 0);
+  }
+  const total = status ? (counts[status] ?? 0) : counts[""];
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, opts.page ?? 1), pages);
+
+  const rows = await query<ApplicantListRow>(
+    `${base}
+     SELECT * FROM base
+      WHERE ($3::text IS NULL OR ($3 = 'NONE' AND status IS NULL) OR status = $3)
+      ORDER BY dept_code NULLS LAST, full_name
+      LIMIT $4 OFFSET $5`,
+    [departmentId, q, status || null, pageSize, (page - 1) * pageSize],
+  );
+  return { rows, total, page, pages, pageSize, counts, paid, revenue };
+}
+
 export async function departments() {
-  return query<{ id: number; code: string; name_th: string; level_name: string }>(
-    `SELECT d.id, d.code, d.name_th, l.name_th AS level_name
+  return query<{ id: number; code: string; name_th: string; level_id: number; level_name: string }>(
+    `SELECT d.id, d.code, d.name_th, d.level_id, l.name_th AS level_name
        FROM department d JOIN education_level l ON l.id = d.level_id
-      ORDER BY d.code`,
+      ORDER BY d.level_id, d.code`,
   );
 }
 
@@ -164,8 +272,9 @@ export async function dashboard() {
   }>(
     `SELECT d.code AS dept_code, d.name_th AS dept_name,
             count(DISTINCT a.id)::int AS applicants,
-            count(DISTINCT o.id) FILTER (WHERE o.status <> 'CANCELLED')::int AS orders,
-            count(DISTINCT o.id) FILTER (WHERE o.status IN ('PAID','PICKED_UP'))::int AS paid,
+            -- นับเป็นรายคน (1 คนอาจมีหลายบิล)
+            count(DISTINCT a.id) FILTER (WHERE o.status <> 'CANCELLED')::int AS orders,
+            count(DISTINCT a.id) FILTER (WHERE o.status IN ('PAID','PICKED_UP'))::int AS paid,
             COALESCE(SUM(o.total_amount) FILTER (WHERE o.status IN ('PAID','PICKED_UP')),0) AS revenue
        FROM department d
        LEFT JOIN applicant a ON a.department_id = d.id AND a.is_active
@@ -211,4 +320,21 @@ export async function dashboard() {
   );
 
   return { sum: sum!, todo: todo!, byMethod, byDept, topProducts, sizeReport, daily };
+}
+
+/** ของที่ยังค้างจ่าย (เฉพาะใบที่ชำระแล้ว) แยกตามสินค้า/ไซซ์ — partialOnly = เฉพาะใบที่จ่ายไปบางส่วนแล้ว */
+export async function outstandingItems(opts: { partialOnly?: boolean; departmentId?: number | null } = {}) {
+  const { partialOnly = false, departmentId = null } = opts;
+  return query<{ product_name: string; size_label: string | null; qty: number; orders: number }>(
+    `SELECT oi.product_name, oi.size_label, SUM(oi.qty - oi.issued_qty)::int AS qty, COUNT(DISTINCT o.id)::int AS orders
+       FROM "order" o
+       JOIN order_item oi ON oi.order_id = o.id
+       JOIN applicant a ON a.id = o.applicant_id
+      WHERE o.status = 'PAID' AND oi.qty > oi.issued_qty
+        AND ($1::int IS NULL OR a.department_id = $1)
+        AND (NOT $2::bool OR EXISTS (SELECT 1 FROM order_item x WHERE x.order_id = o.id AND x.issued_qty > 0))
+      GROUP BY oi.product_name, oi.size_label
+      ORDER BY qty DESC, oi.product_name, oi.size_label`,
+    [departmentId, partialOnly],
+  );
 }

@@ -31,7 +31,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
         <IconAlert size={22} />
         <h2 className="text-xl font-bold">ทำรายการไม่สำเร็จ</h2>
       </div>
-      <p className="text-base text-slate-700">{error.message || "เกิดข้อผิดพลาดที่ไม่คาดคิด"}</p>
+      <p className="text-base text-slate-700">{/[\u0E00-\u0E7F]/.test(error.message ?? "") ? error.message : "ทำรายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"}</p>
       <div className="flex flex-wrap gap-2">
         <button onClick={reset} className="btn-primary btn-sm">ลองใหม่</button>
         <button onClick={() => window.location.reload()} className="btn-ghost btn-sm">โหลดหน้าใหม่</button>

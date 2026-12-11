@@ -2,7 +2,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { getApplicant } from "@/lib/auth";
-import { orderByNo, orderItems } from "@/lib/orders";
+import { activeOrderOf, applicantOrders, orderByNo, orderItems } from "@/lib/orders";
 import { one, baht, thaiDateTime } from "@/lib/db";
 import { promptPayPayload } from "@/lib/promptpay";
 import { Header, StatusBadge, Alert } from "@/components/ui";
@@ -31,6 +31,8 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
   if (o.applicant_id !== me.applicantId) redirect("/shop");
 
   const items = await orderItems(o.id);
+  const allOrders = await applicantOrders(me.applicantId);
+  const unpaid = await activeOrderOf(me.applicantId);
   const pp = await one<{ value: { target: string; name: string } }>(
     `SELECT value FROM app_setting WHERE key = 'promptpay'`,
   );
@@ -63,6 +65,17 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
           </div>
           <StatusBadge status={o.status} />
         </section>
+
+        {o.status === "PENDING_PAYMENT" && (
+          <section className="card flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-sm text-slate-700">
+              ยังไม่ได้ชำระเงิน — <b>แก้ไขรายการ</b> (เพิ่ม/ลด/เปลี่ยนไซซ์) ได้จนกว่าจะส่งสลิปหรือชำระเงิน
+            </p>
+            <Link href={`/shop?edit=${o.order_no}`} className="btn-ghost btn-sm shrink-0">
+              แก้ไขรายการ
+            </Link>
+          </section>
+        )}
 
         {/* ---------------- ขั้นตอนชำระเงิน / สถานะปัจจุบัน ---------------- */}
         {o.status === "PENDING_PAYMENT" && (
@@ -205,7 +218,26 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
               <span>ดู / พิมพ์ใบเสร็จ</span>
             </Link>
 
-            {o.status === "PICKED_UP" && <Alert kind="ok">รับของเรียบร้อยแล้ว</Alert>}
+            {unpaid ? (
+              <Link href={`/o/${unpaid.order_no}`} className="btn-ghost w-full">
+                มีบิลสั่งเพิ่ม {unpaid.order_no} รอชำระ →
+              </Link>
+            ) : (
+              <Link href="/shop?new=1" className="btn-ghost w-full">
+                + สั่งซื้อเพิ่ม (เปิดบิลใหม่)
+              </Link>
+            )}
+
+            {o.status === "PICKED_UP" && <Alert kind="ok">รับของครบเรียบร้อยแล้ว</Alert>}
+            {o.status === "PAID" && items.some((i) => i.issued_qty > 0) && (
+              <Alert kind="warn">
+                รับของไปแล้วบางส่วน · ยังค้างรับ:{" "}
+                {items
+                  .filter((i) => i.qty > i.issued_qty)
+                  .map((i) => `${i.product_name}${i.size_label ? ` (${i.size_label})` : ""} ×${i.qty - i.issued_qty}`)
+                  .join(", ")}
+              </Alert>
+            )}
           </section>
         )}
 
@@ -215,13 +247,22 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
               <IconXCircle size={36} />
             </div>
             <h2 className="text-xl font-bold text-slate-900">ใบสั่งจองนี้ถูกยกเลิก</h2>
-            <Link href="/shop" className="btn-primary w-full">สั่งจองใหม่</Link>
+            <Link href={unpaid ? `/o/${unpaid.order_no}` : "/shop?new=1"} className="btn-primary w-full">
+              {unpaid ? `ไปที่ใบสั่งจอง ${unpaid.order_no}` : "สั่งจองใหม่"}
+            </Link>
           </section>
         )}
 
         {/* รายการที่สั่งจอง */}
         <section className="card">
-          <h2 className="mb-2 text-base font-bold text-slate-900">รายการที่สั่งจอง ({items.length})</h2>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-slate-900">รายการที่สั่งจอง ({items.length})</h2>
+            {o.status === "PENDING_PAYMENT" && (
+              <Link href={`/shop?edit=${o.order_no}`} className="text-sm font-semibold text-blue-700 underline underline-offset-4">
+                แก้ไข
+              </Link>
+            )}
+          </div>
           <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {items.map((i) => (
               <li key={i.id} className="flex items-start justify-between gap-3 py-3">
@@ -241,6 +282,29 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
             <span className="tnum">{baht(o.total_amount)} บาท</span>
           </div>
         </section>
+
+        {allOrders.length > 1 && (
+          <section className="card">
+            <h2 className="mb-2 text-base font-bold text-slate-900">ใบสั่งจองทั้งหมดของคุณ ({allOrders.length} บิล)</h2>
+            <ul className="divide-y divide-slate-200 border-y border-slate-200">
+              {allOrders.map((x) => (
+                <li key={x.order_no}>
+                  <Link
+                    href={`/o/${x.order_no}`}
+                    aria-current={x.order_no === o.order_no ? "page" : undefined}
+                    className={`flex items-center justify-between gap-3 py-2.5 ${x.order_no === o.order_no ? "font-bold" : ""}`}
+                  >
+                    <span className="tnum text-slate-900">{x.order_no}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="tnum text-sm text-slate-700">{baht(x.total_amount)} ฿</span>
+                      <StatusBadge status={x.status} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
     </div>
   );

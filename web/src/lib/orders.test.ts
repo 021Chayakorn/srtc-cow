@@ -113,7 +113,7 @@ describe("orders", () => {
       setupTxClient(clientQuery);
 
       await expect(createOrder(1, [{ catalogItemId: 10, qty: 1, size: "M" }])).rejects.toThrow(
-        "มีใบสั่งจองที่ยังไม่เสร็จอยู่แล้ว (ORD-690001)",
+        "มีใบสั่งจอง ORD-690001 ที่ยังไม่ได้ชำระอยู่",
       );
     });
 

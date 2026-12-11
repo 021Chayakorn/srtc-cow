@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { orderByNo, orderItems } from "@/lib/orders";
+import { orderByNo, orderItems, pickupHistory } from "@/lib/orders";
+import { IssuePanel } from "@/components/issue-panel";
 import { query, baht, thaiDateTime } from "@/lib/db";
 import { StatusBadge, Alert } from "@/components/ui";
 import { SlipPreview } from "@/components/slip-preview";
-import { IconArrowLeft, IconCheck, IconPackage, IconReceipt } from "@/components/icons";
-import { confirmCashAction, markPickedUpAction } from "@/app/staff/actions";
+import { IconArrowLeft, IconCheck, IconReceipt } from "@/components/icons";
+import { confirmCashAction } from "@/app/staff/actions";
 import { adminCancelOrderAction, extendOrderAction } from "../../actions";
 
 export default async function AdminOrderDetail({ params }: PageProps<"/admin/orders/[orderNo]">) {
   const { orderNo } = await params;
   const o = await orderByNo(orderNo);
   if (!o) notFound();
-  const items = await orderItems(o.id);
+  const [items, pickups] = await Promise.all([orderItems(o.id), pickupHistory(o.id)]);
+  const shownStatus = o.status === "PAID" && items.some((i) => i.issued_qty > 0) ? "PARTIAL" : o.status;
   const history = await query<{ from_status: string | null; to_status: string; created_at: string; reason: string | null }>(
     `SELECT from_status::text, to_status::text, created_at, reason FROM order_status_history
       WHERE order_id=$1 ORDER BY created_at`,
@@ -34,7 +36,7 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="tnum text-xl font-bold text-slate-900 sm:text-2xl">ใบสั่งจอง {o.order_no}</h1>
         <div className="flex items-center gap-2.5">
-          <StatusBadge status={o.status} />
+          <StatusBadge status={shownStatus} />
           <Link href="/admin/orders" className="btn-ghost btn-sm">
             <IconArrowLeft size={16} />
             <span>กลับ</span>
@@ -87,6 +89,7 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
         </div>
 
         <div className="space-y-4">
+          <IssuePanel orderId={o.id} status={o.status} items={items} history={pickups} canIssue />
           <div className="card space-y-2.5">
             <h2 className="text-base font-bold text-slate-900">การดำเนินการ</h2>
 
@@ -100,15 +103,6 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
               </form>
             )}
 
-            {o.status === "PAID" && (
-              <form action={markPickedUpAction}>
-                <input type="hidden" name="orderId" value={o.id} />
-                <button className="btn-primary w-full">
-                  <IconPackage size={18} />
-                  <span>บันทึกว่ารับของแล้ว</span>
-                </button>
-              </form>
-            )}
 
             {o.receipt_no && (
               <Link href={`/o/${o.order_no}/receipt`} className="btn-ghost w-full">

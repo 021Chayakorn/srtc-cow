@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/safe-action";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff, audit } from "@/lib/auth";
@@ -16,17 +17,27 @@ const n = (f: FormData, k: string) => {
 const b = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
 
 /* ------------------------------------------------------ ย้ายแผนกนักเรียน */
-export async function moveDepartmentAction(form: FormData) {
+export const moveDepartmentAction = guard(async function moveDepartmentAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const applicantId = Number(form.get("applicantId"));
   const toDept = Number(form.get("departmentId"));
   const reason = s(form, "reason");
 
   await tx(async (c) => {
-    const { rows } = await c.query(`SELECT department_id FROM applicant WHERE id=$1 FOR UPDATE`, [applicantId]);
+    const { rows } = await c.query(
+      `SELECT a.department_id, COALESCE(d.level_id, a.level_id) AS level_id
+         FROM applicant a LEFT JOIN department d ON d.id = a.department_id
+        WHERE a.id=$1 FOR UPDATE OF a`,
+      [applicantId],
+    );
     if (!rows.length) throw new Error("ไม่พบนักเรียน");
     const from = rows[0].department_id;
     if (from === toDept) return;
+    const { rows: target } = await c.query(`SELECT level_id FROM department WHERE id=$1`, [toDept]);
+    if (!target.length) throw new Error("ไม่พบแผนกปลายทาง");
+    // ย้ายได้เฉพาะระดับเดียวกัน: ปวช.↔ปวช., ปวส.↔ปวส. (ข้ามระดับไม่ได้)
+    if (rows[0].level_id != null && target[0].level_id !== rows[0].level_id)
+      throw new Error("ย้ายแผนกได้เฉพาะระดับชั้นเดียวกันเท่านั้น (ปวช. ↔ ปวช., ปวส. ↔ ปวส.)");
 
     const { rows: open } = await c.query(
       `SELECT order_no FROM "order" WHERE applicant_id=$1 AND status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW')`,
@@ -48,10 +59,10 @@ export async function moveDepartmentAction(form: FormData) {
   });
   await audit("APPLICANT_MOVE_DEPT", { staffId: me.staffId, entity: "applicant", entityId: applicantId });
   revalidatePath("/admin/applicants");
-}
+});
 
 /* ------------------------------------------------------------ นักเรียน CRUD */
-export async function saveApplicantAction(form: FormData) {
+export const saveApplicantAction = guard(async function saveApplicantAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = n(form, "id");
   const code = s(form, "applicant_code");
@@ -62,6 +73,16 @@ export async function saveApplicantAction(form: FormData) {
   if (!code || !name) throw new Error("กรอกรหัสผู้สมัครและชื่อ-นามสกุล");
 
   if (id) {
+    if (dept) {
+      const cur = await one<{ same: boolean | null }>(
+        `SELECT (COALESCE(d.level_id, a.level_id) IS NULL
+                 OR COALESCE(d.level_id, a.level_id) = (SELECT level_id FROM department WHERE id=$2)) AS same
+           FROM applicant a LEFT JOIN department d ON d.id = a.department_id WHERE a.id=$1`,
+        [id, dept],
+      );
+      if (cur && cur.same === false)
+        throw new Error("ย้ายแผนกได้เฉพาะระดับชั้นเดียวกันเท่านั้น (ปวช. ↔ ปวช., ปวส. ↔ ปวส.)");
+    }
     await query(
       `UPDATE applicant a SET applicant_code=$2, full_name=$3, phone=$4, is_active=$5,
               department_id=$6, level_id=COALESCE((SELECT level_id FROM department WHERE id=$6), a.level_id)
@@ -78,9 +99,9 @@ export async function saveApplicantAction(form: FormData) {
   }
   await audit(id ? "APPLICANT_UPDATE" : "APPLICANT_CREATE", { staffId: me.staffId, entity: "applicant", entityId: id ?? code });
   revalidatePath("/admin/applicants");
-}
+});
 
-export async function deleteApplicantAction(form: FormData) {
+export const deleteApplicantAction = guard(async function deleteApplicantAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));
   const hard = b(form, "hard");
@@ -93,10 +114,10 @@ export async function deleteApplicantAction(form: FormData) {
   }
   await audit("APPLICANT_DELETE", { staffId: me.staffId, entity: "applicant", entityId: id, data: { hard } });
   revalidatePath("/admin/applicants");
-}
+});
 
 /* ------------------------------------------------------------- สินค้า CRUD */
-export async function saveProductAction(form: FormData) {
+export const saveProductAction = guard(async function saveProductAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = n(form, "id");
   const args = [
@@ -111,9 +132,9 @@ export async function saveProductAction(form: FormData) {
   else await query(`INSERT INTO product (sku,name_th,unit,size_kind,size_required,is_active) VALUES ($1,$2,$3,$4,$5,$6)`, args);
   await audit(id ? "PRODUCT_UPDATE" : "PRODUCT_CREATE", { staffId: me.staffId, entity: "product", entityId: id ?? "" });
   revalidatePath("/admin/products");
-}
+});
 
-export async function deleteProductAction(form: FormData) {
+export const deleteProductAction = guard(async function deleteProductAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));
   const used = await one(`SELECT 1 FROM order_item WHERE product_id=$1`, [id]);
@@ -125,9 +146,9 @@ export async function deleteProductAction(form: FormData) {
   }
   await audit("PRODUCT_DELETE", { staffId: me.staffId, entity: "product", entityId: id });
   revalidatePath("/admin/products");
-}
+});
 
-export async function saveSizeAction(form: FormData) {
+export const saveSizeAction = guard(async function saveSizeAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const productId = Number(form.get("product_id"));
   const label = s(form, "label");
@@ -139,16 +160,16 @@ export async function saveSizeAction(form: FormData) {
   );
   await audit("SIZE_CREATE", { staffId: me.staffId, entity: "product", entityId: productId, data: { label } });
   revalidatePath("/admin/products");
-}
+});
 
-export async function deleteSizeAction(form: FormData) {
+export const deleteSizeAction = guard(async function deleteSizeAction(form: FormData) {
   await requireStaff(["ADMIN"]);
   await query(`DELETE FROM product_size WHERE id=$1`, [Number(form.get("id"))]);
   revalidatePath("/admin/products");
-}
+});
 
 /* ------------------------------------------- ใบสั่งจองรายแผนก (catalog) CRUD */
-export async function saveCatalogItemAction(form: FormData) {
+export const saveCatalogItemAction = guard(async function saveCatalogItemAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = n(form, "id");
   const catalogId = Number(form.get("catalog_id"));
@@ -172,9 +193,39 @@ export async function saveCatalogItemAction(form: FormData) {
   }
   await audit("CATALOG_ITEM_SAVE", { staffId: me.staffId, entity: "catalog", entityId: catalogId });
   revalidatePath(`/admin/catalogs/${catalogId}`);
-}
+});
 
-export async function deleteCatalogItemAction(form: FormData) {
+/** สลับสถานะ "บังคับซื้อ" ของรายการเดียว — ปุ่มกดครั้งเดียวในหน้าใบสั่งจองรายแผนก */
+export const toggleRequiredAction = guard(async function toggleRequiredAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const id = Number(form.get("id"));
+  const catalogId = Number(form.get("catalog_id"));
+  const row = await one<{ is_required: boolean; name_th: string }>(
+    `UPDATE catalog_item ci SET is_required = NOT ci.is_required
+       FROM product p
+      WHERE ci.id = $1 AND ci.catalog_id = $2 AND p.id = ci.product_id
+      RETURNING ci.is_required, p.name_th`,
+    [id, catalogId],
+  );
+  if (!row) throw new Error("ไม่พบรายการนี้ในใบสั่งจอง");
+  await audit("CATALOG_ITEM_REQUIRED", {
+    staffId: me.staffId, entity: "catalog_item", entityId: id,
+    data: { is_required: row.is_required },
+  });
+  revalidatePath(`/admin/catalogs/${catalogId}`);
+});
+
+/** ตั้งบังคับซื้อทั้งใบ หรือยกเลิกบังคับทั้งใบในคลิกเดียว */
+export const setAllRequiredAction = guard(async function setAllRequiredAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const catalogId = Number(form.get("catalog_id"));
+  const value = b(form, "value");
+  await query(`UPDATE catalog_item SET is_required=$2 WHERE catalog_id=$1 AND is_active`, [catalogId, value]);
+  await audit("CATALOG_REQUIRED_ALL", { staffId: me.staffId, entity: "catalog", entityId: catalogId, data: { value } });
+  revalidatePath(`/admin/catalogs/${catalogId}`);
+});
+
+export const deleteCatalogItemAction = guard(async function deleteCatalogItemAction(form: FormData) {
   await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));
   const catalogId = Number(form.get("catalog_id"));
@@ -182,10 +233,10 @@ export async function deleteCatalogItemAction(form: FormData) {
   if (used) await query(`UPDATE catalog_item SET is_active=false WHERE id=$1`, [id]);
   else await query(`DELETE FROM catalog_item WHERE id=$1`, [id]);
   revalidatePath(`/admin/catalogs/${catalogId}`);
-}
+});
 
 /* ---------------------------------------------------------- จัดการออเดอร์ */
-export async function adminCancelOrderAction(form: FormData) {
+export const adminCancelOrderAction = guard(async function adminCancelOrderAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("orderId"));
   await query(
@@ -194,9 +245,9 @@ export async function adminCancelOrderAction(form: FormData) {
   );
   await audit("ORDER_CANCEL_ADMIN", { staffId: me.staffId, entity: "order", entityId: id });
   revalidatePath("/admin/orders");
-}
+});
 
-export async function extendOrderAction(form: FormData) {
+export const extendOrderAction = guard(async function extendOrderAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("orderId"));
   const days = Number(form.get("days") ?? 2);
@@ -209,7 +260,7 @@ export async function extendOrderAction(form: FormData) {
   );
   await audit("ORDER_EXTEND", { staffId: me.staffId, entity: "order", entityId: id, data: { days } });
   revalidatePath("/admin/orders");
-}
+});
 
 export async function expireOrdersAction() {
   const me = await requireStaff(["ADMIN"]);
@@ -219,7 +270,7 @@ export async function expireOrdersAction() {
 }
 
 /* --------------------------------------------------------- ผู้ใช้เจ้าหน้าที่ */
-export async function saveStaffAction(form: FormData) {
+export const saveStaffAction = guard(async function saveStaffAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = n(form, "id");
   const username = s(form, "username");
@@ -249,19 +300,19 @@ export async function saveStaffAction(form: FormData) {
   });
   await audit(id ? "STAFF_UPDATE" : "STAFF_CREATE", { staffId: me.staffId, entity: "staff_user", entityId: staffId ?? "" });
   revalidatePath("/admin/users");
-}
+});
 
-export async function deleteStaffAction(form: FormData) {
+export const deleteStaffAction = guard(async function deleteStaffAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));
   if (id === me.staffId) throw new Error("ลบบัญชีตัวเองไม่ได้");
   await query(`UPDATE staff_user SET is_active=false WHERE id=$1`, [id]);
   await audit("STAFF_DISABLE", { staffId: me.staffId, entity: "staff_user", entityId: id });
   revalidatePath("/admin/users");
-}
+});
 
 /* ------------------------------------------------------------- ตั้งค่าระบบ */
-export async function saveSettingAction(form: FormData) {
+export const saveSettingAction = guard(async function saveSettingAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const key = String(form.get("key"));
   const value = String(form.get("value"));
@@ -273,10 +324,10 @@ export async function saveSettingAction(form: FormData) {
   );
   await audit("SETTING_SAVE", { staffId: me.staffId, entity: "app_setting", entityId: key });
   revalidatePath("/admin/settings");
-}
+});
 
 /** พร้อมเพย์: เบอร์โทร / เลขประจำตัวประชาชน / เลขนิติบุคคล */
-export async function savePromptPayAction(form: FormData) {
+export const savePromptPayAction = guard(async function savePromptPayAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const target = (s(form, "target") ?? "").replace(/\D/g, "");
   const type = s(form, "type") ?? "PHONE";
@@ -292,13 +343,13 @@ export async function savePromptPayAction(form: FormData) {
   );
   await audit("SETTING_PROMPTPAY", { staffId: me.staffId, entity: "app_setting", entityId: "promptpay" });
   revalidatePath("/admin/settings");
-}
+});
 
 /** ไฟล์สลิป: ขนาดสูงสุดและชนิดไฟล์ที่รับ */
-export async function saveSlipSettingAction(form: FormData) {
+export const saveSlipSettingAction = guard(async function saveSlipSettingAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const maxSize = Math.min(Math.max(n(form, "max_size_mb") ?? 5, 1), 20);
-  const accept = form.getAll("accept").map(String);
+  const accept = form.getAll("accept").map(String).filter((t) => ["image/jpeg", "image/png", "image/webp"].includes(t));
   if (!accept.length) throw new Error("ต้องเลือกชนิดไฟล์อย่างน้อย 1 แบบ");
   await query(
     `INSERT INTO app_setting (key,value,updated_at) VALUES ('slip', $1::jsonb, now())
@@ -307,10 +358,10 @@ export async function saveSlipSettingAction(form: FormData) {
   );
   await audit("SETTING_SLIP", { staffId: me.staffId, entity: "app_setting", entityId: "slip" });
   revalidatePath("/admin/settings");
-}
+});
 
 /** แจ้งเตือนก่อนหมดเวลาชำระ */
-export async function saveNotifySettingAction(form: FormData) {
+export const saveNotifySettingAction = guard(async function saveNotifySettingAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const hours = Math.min(Math.max(n(form, "before_expire_hours") ?? 6, 1), 72);
   const channel = s(form, "channel") ?? "SMS";
@@ -321,10 +372,10 @@ export async function saveNotifySettingAction(form: FormData) {
   );
   await audit("SETTING_NOTIFY", { staffId: me.staffId, entity: "app_setting", entityId: "notify" });
   revalidatePath("/admin/settings");
-}
+});
 
 /** ความปลอดภัยการเข้าสู่ระบบ */
-export async function saveLoginSettingAction(form: FormData) {
+export const saveLoginSettingAction = guard(async function saveLoginSettingAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const maxFail = Math.min(Math.max(n(form, "max_fail") ?? 5, 3), 20);
   const lock = Math.min(Math.max(n(form, "lock_minutes") ?? 15, 1), 240);
@@ -335,9 +386,9 @@ export async function saveLoginSettingAction(form: FormData) {
   );
   await audit("SETTING_LOGIN", { staffId: me.staffId, entity: "app_setting", entityId: "login" });
   revalidatePath("/admin/settings");
-}
+});
 
-export async function saveYearAction(form: FormData) {
+export const saveYearAction = guard(async function saveYearAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));
   await query(
@@ -348,11 +399,11 @@ export async function saveYearAction(form: FormData) {
   );
   await audit("YEAR_UPDATE", { staffId: me.staffId, entity: "academic_year", entityId: id });
   revalidatePath("/admin/settings");
-}
+});
 
-export async function goAction(form: FormData) {
+export const goAction = guard(async function goAction(form: FormData) {
   await requireStaff();
   const raw = String(form.get("href") ?? "/admin").trim();
   const safeHref = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/admin";
   redirect(safeHref);
-}
+});

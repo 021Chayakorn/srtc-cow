@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/auth";
-import { slipQueue, applicantTable, departments } from "@/lib/staff-data";
-import { duplicateSlip } from "@/lib/files";
-import { Header, Alert, StatusBadge } from "@/components/ui";
-import { SlipCard } from "@/components/slip-card";
+import { slipQueue, applicantPage, departments } from "@/lib/staff-data";
+import { Pager } from "@/components/pager";
+import { Header, StatusBadge } from "@/components/ui";
+import { SlipQueue } from "@/components/slip-queue";
+import { InstantSearch } from "@/components/instant-search";
+import { deptOptions, levelShort } from "@/lib/level";
 import { staffLogoutAction } from "./actions";
 import { baht } from "@/lib/db";
 
@@ -14,14 +16,28 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
   const sp = await searchParams;
   const deptId = sp.dept ? Number(sp.dept) : null;
   const q = typeof sp.q === "string" && sp.q.trim() ? sp.q.trim() : null;
+  const slipQ = typeof sp.sq === "string" && sp.sq.trim() ? sp.sq.trim() : null;
+  const slipPage = Number(sp.sp) || 1;
 
   const canReviewSlips = me.roles.some((r) => ["ADMIN", "TEACHER", "FINANCE"].includes(r));
-  const [slips, depts, rows] = await Promise.all([
-    canReviewSlips ? slipQueue() : Promise.resolve([]),
+  const [slips, depts, list] = await Promise.all([
+    canReviewSlips ? slipQueue({ q: slipQ, page: slipPage }) : Promise.resolve(null),
     departments(),
-    deptId || q ? applicantTable({ departmentId: deptId, q }) : Promise.resolve([]),
+    applicantPage({ departmentId: deptId, q, page: Number(sp.page) || 1 }),
   ]);
-  const dups = canReviewSlips ? await Promise.all(slips.map((s) => duplicateSlip(s.slip_file_id, s.order_id))) : [];
+  const tab =
+    sp.tab === "list" || !slips ? "list" : sp.tab === "slips" ? "slips" : slips.total > 0 && !deptId && !q ? "slips" : "list";
+  const keep: Record<string, string> = { tab };
+  if (deptId) keep.dept = String(deptId);
+  if (q) keep.q = q;
+  const rows = list.rows;
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams(keep);
+    if (slipQ) p.set("sq", slipQ);
+    if (slipPage > 1) p.set("sp", String(slipPage));
+    if (n > 1) p.set("page", String(n));
+    return `/staff?${p.toString()}`;
+  };
 
   return (
     <div className="min-h-dvh">
@@ -31,86 +47,96 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
         right={
           <div className="flex items-center  gap-2">
             {me.roles.includes("ADMIN") && (
-              <Link href="/admin" className="btn-primary btn-sm border border-black ">Dashboard แอดมิน</Link>
+              <Link href="/admin" className="btn-primary btn-sm border border-black "><span className="sm:hidden">แอดมิน</span><span className="hidden sm:inline">Dashboard แอดมิน</span></Link>
             )}
             <form action={staffLogoutAction}>
-              <button className="btn-danger btn-sm   border border-black">ออกจากระบบ</button>
+              <button className="btn-danger btn-sm   border border-black"><span>ออก<span className="hidden sm:inline">จากระบบ</span></span></button>
             </form>
           </div>
         }
       />
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-5 sm:px-6">
-        {canReviewSlips && (
+      <main className="mx-auto max-w-4xl space-y-4 px-4 py-4 sm:px-6">
+        {slips && (
+          <nav className="flex gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1" aria-label="เลือกส่วน">
+            {[
+              { v: "slips", label: "สลิปรอตรวจ", n: slips.total, warn: slips.total > 0 },
+              { v: "list", label: "ค้นหานักเรียน", n: list.counts[""], warn: false },
+            ].map((t) => {
+              const p = new URLSearchParams();
+              for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "tab") p.set(k, v);
+              p.set("tab", t.v);
+              const active = tab === t.v;
+              return (
+                <Link
+                  key={t.v}
+                  href={`/staff?${p.toString()}`}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition sm:text-base ${
+                    active ? "bg-white text-blue-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {t.label}
+                  <span className={`tnum rounded-full px-2 py-0.5 text-xs ${t.warn ? "bg-red-600 text-white" : "bg-slate-200 text-slate-700"}`}>
+                    {t.n.toLocaleString()}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+
+        {slips && tab === "slips" && (
           <section className="space-y-3">
-            <h2 className="text-xl font-bold text-slate-900">
-              สลิปรอตรวจสอบ <span className="tnum text-slate-500">({slips.length})</span>
-            </h2>
-            {slips.length === 0 ? (
-              <Alert kind="ok">ไม่มีสลิปค้างตรวจ</Alert>
-            ) : (
-              <div className="space-y-3">
-                {slips.map((s, i) => (
-                  <SlipCard key={s.payment_id} s={s} duplicates={dups[i].map((d) => d.order_no)} />
-                ))}
-              </div>
-            )}
+            <SlipQueue data={slips} q={slipQ} basePath="/staff" keep={list.page > 1 ? { ...keep, page: String(list.page) } : keep} maxH="max-h-[calc(100dvh-17rem)]" />
           </section>
         )}
 
+        {tab === "list" && (
         <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">ค้นหารายการสั่งของนักเรียน</h2>
-          <form className="card flex flex-wrap items-end gap-3">
-            <div className="min-w-52 flex-1">
-              <label className="label" htmlFor="dept">แผนกวิชา</label>
-              <select id="dept" name="dept" defaultValue={deptId ?? ""} className="input">
-                <option value="">— ทุกแผนก —</option>
-                {depts.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.level_name.includes("ชั้นสูง") ? "ปวส." : d.level_name.includes("บัณฑิต") ? "ทล.บ." : "ปวช."}{" "}
-                    {d.name_th}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="min-w-52 flex-1">
-              <label className="label" htmlFor="q">ชื่อ / รหัสผู้สมัคร</label>
-              <input id="q" name="q" defaultValue={q ?? ""} className="input" placeholder="เช่น สมชาย หรือ 201017" />
-            </div>
-            <button className="btn-primary w-full sm:w-auto">ค้นหา</button>
-          </form>
+          <InstantSearch depts={deptOptions(depts)} />
 
+          {rows.length === 0 && <p className="card text-center text-slate-500">ไม่พบนักเรียนตามเงื่อนไขนี้</p>}
           {rows.length > 0 && (
-            <div className="table-shell overflow-x-auto">
-              <table className="w-full text-left text-sm sm:text-base">
-                <thead className="table-head">
+            <Pager page={list.page} pages={list.pages} total={list.total} pageSize={list.pageSize} href={pageHref} unit="คน" />
+          )}
+          {rows.length > 0 && (
+            <div className="table-shell max-h-[calc(100dvh-24rem)] min-h-64 overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="table-head sticky top-0 z-10">
                   <tr>
-                    <th className="p-3">ชื่อ-นามสกุล</th>
-                    <th className="p-3">รหัส</th>
-                    <th className="p-3">แผนก</th>
-                    <th className="p-3">สถานะ</th>
-                    <th className="p-3 text-right">ยอดเงิน</th>
-                    <th className="p-3"></th>
+                    <th className="px-3 py-2">ชื่อ-นามสกุล</th>
+                    <th className="hidden px-3 py-2 sm:table-cell">รหัส</th>
+                    <th className="hidden px-3 py-2 md:table-cell">แผนก</th>
+                    <th className="px-3 py-2">สถานะ</th>
+                    <th className="hidden px-3 py-2 text-right sm:table-cell">ยอดเงิน</th>
+                    <th className="w-0 px-3 py-2"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.applicant_id} className="table-row">
-                      <td className="p-3 font-semibold text-slate-900">
-                        {!r.is_paid && <span className="mr-1 font-bold text-red-600">*</span>}
-                        {r.full_name}
+                      <td className="px-3 py-2">
+                        <div className="font-semibold text-slate-900">
+                          {!r.is_paid && <span className="mr-1 font-bold text-red-600">*</span>}
+                          {r.full_name}
+                        </div>
+                        <div className="tnum text-xs text-slate-500 sm:hidden">
+                          {r.applicant_code} · {levelShort(r.level_name)} {r.dept_name}
+                          {r.total_amount ? ` · ${baht(r.total_amount)} ฿` : ""}
+                        </div>
+                        <div className="hidden text-xs text-slate-500 sm:block md:hidden">{levelShort(r.level_name)} {r.dept_name}</div>
                       </td>
-                      <td className="tnum p-3 font-mono text-xs sm:text-sm">{r.applicant_code}</td>
-                      <td className="p-3 text-slate-600">{r.dept_name}</td>
-                      <td className="p-3">
-                        {r.status ? <StatusBadge status={r.status} /> : <span className="text-slate-400">ยังไม่สั่ง</span>}
+                      <td className="tnum hidden px-3 py-2 font-mono text-sm sm:table-cell">{r.applicant_code}</td>
+                      <td className="hidden px-3 py-2 text-slate-600 md:table-cell">{levelShort(r.level_name)} {r.dept_name}</td>
+                      <td className="px-3 py-2">
+                        {r.status ? <StatusBadge status={r.status} /> : <span className="text-xs whitespace-nowrap text-slate-400">ยังไม่สั่ง</span>}
                       </td>
-                      <td className="tnum p-3 text-right font-medium">
+                      <td className="tnum hidden px-3 py-2 text-right font-medium sm:table-cell">
                         {r.total_amount ? baht(r.total_amount) : "-"}
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="px-3 py-2 text-right">
                         {r.is_paid && r.order_no ? (
-                          <Link href={`/staff/orders/${r.order_no}`} className="btn-ghost btn-sm">ดูรายการ</Link>
+                          <Link href={`/staff/orders/${r.order_no}`} className="btn-ghost btn-sm whitespace-nowrap">ดู</Link>
                         ) : null}
                       </td>
                     </tr>
@@ -120,10 +146,14 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
             </div>
           )}
 
+          {list.pages > 1 && (
+            <Pager page={list.page} pages={list.pages} total={list.total} pageSize={list.pageSize} href={pageHref} unit="คน" />
+          )}
           <p className="text-sm text-slate-500">
             หมายเหตุ: <span className="font-bold text-red-600">*</span> หน้าชื่อ = ยังไม่ชำระเงิน
           </p>
         </section>
+        )}
       </main>
     </div>
   );

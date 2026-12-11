@@ -103,24 +103,37 @@ export async function orderByNo(orderNo: string) {
 export async function orderItems(orderId: number) {
   return query<{
     id: number;
+    catalog_item_id: number | null;
     product_name: string;
     size_label: string | null;
     qty: number;
     unit_price: string;
     line_total: string;
+    issued_qty: number;
   }>(
-    `SELECT id, product_name, size_label, qty, unit_price, line_total
+    `SELECT id, catalog_item_id, product_name, size_label, qty, unit_price, line_total, issued_qty
        FROM order_item WHERE order_id = $1 ORDER BY id`,
     [orderId],
   );
 }
 
 /** ออเดอร์ที่ยังมีผลของนักเรียนคนนี้ */
+/** ใบสั่งจองที่ยังไม่ได้ชำระ (มีได้ทีละ 1 ใบ) */
 export async function activeOrderOf(applicantId: number) {
   return one<{ order_no: string; status: string }>(
     `SELECT order_no, status::text FROM "order"
-      WHERE applicant_id = $1 AND status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW','PAID')
+      WHERE applicant_id = $1 AND status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW')
       ORDER BY id DESC LIMIT 1`,
+    [applicantId],
+  );
+}
+
+/** ใบสั่งจองทุกใบของผู้สั่ง (ไม่รวมที่ยกเลิก) — ใหม่สุดก่อน */
+export async function applicantOrders(applicantId: number) {
+  return query<{ order_no: string; status: string; total_amount: string; created_at: string }>(
+    `SELECT order_no, status::text, total_amount, created_at FROM "order"
+      WHERE applicant_id = $1 AND status <> 'CANCELLED'
+      ORDER BY id DESC`,
     [applicantId],
   );
 }
@@ -142,12 +155,14 @@ export async function createOrder(applicantId: number, lines: CartLine[]) {
     const app = ar[0];
     if (!app) throw new Error("ไม่พบข้อมูลผู้สั่งจอง หรือยังไม่ได้กำหนดแผนกวิชา");
 
+    // สั่งเพิ่มได้เป็นบิลใหม่ แต่ต้องไม่มีบิลที่ยังไม่ได้ชำระค้างอยู่ (ให้แก้ไขบิลเดิมแทน)
     const { rows: existing } = await c.query(
       `SELECT order_no FROM "order"
-        WHERE applicant_id = $1 AND status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW','PAID')`,
+        WHERE applicant_id = $1 AND status IN ('DRAFT','PENDING_PAYMENT','SLIP_REVIEW')`,
       [applicantId],
     );
-    if (existing.length) throw new Error(`มีใบสั่งจองที่ยังไม่เสร็จอยู่แล้ว (${existing[0].order_no})`);
+    if (existing.length)
+      throw new Error(`มีใบสั่งจอง ${existing[0].order_no} ที่ยังไม่ได้ชำระอยู่ กรุณาแก้ไขหรือชำระใบนั้นก่อน`);
 
     const { rows: nr } = await c.query(`SELECT next_doc_no($1,'ORDER') AS no`, [app.academic_year_id]);
     const { rows: or } = await c.query(
@@ -157,32 +172,93 @@ export async function createOrder(applicantId: number, lines: CartLine[]) {
       [nr[0].no, app.academic_year_id, applicantId, app.catalog_id, app.phone, app.hold_minutes],
     );
     const order = or[0];
-
-    for (const l of lines) {
-      const { rows: ir } = await c.query(
-        `SELECT ci.id, ci.unit_price, ci.max_qty, p.id AS product_id, p.name_th, p.size_required,
-                COALESCE(array_agg(ps.label) FILTER (WHERE ps.id IS NOT NULL), '{}') AS sizes
-           FROM catalog_item ci
-           JOIN product p ON p.id = ci.product_id
-           LEFT JOIN product_size ps ON ps.product_id = p.id AND ps.is_active
-          WHERE ci.id = $1 AND ci.catalog_id = $2 AND ci.is_active
-          GROUP BY ci.id, p.id`,
-        [l.catalogItemId, app.catalog_id],
-      );
-      const it = ir[0];
-      if (!it) throw new Error("มีรายการที่ไม่อยู่ในใบสั่งจองของแผนกนี้");
-      if (l.qty < 1 || l.qty > it.max_qty) throw new Error(`จำนวนของ "${it.name_th}" ไม่ถูกต้อง`);
-      if (it.size_required && !l.size) throw new Error(`กรุณาเลือกไซซ์ของ "${it.name_th}"`);
-      if (l.size && it.sizes.length && !it.sizes.includes(l.size))
-        throw new Error(`ไซซ์ของ "${it.name_th}" ไม่ถูกต้อง`);
-
-      await c.query(
-        `INSERT INTO order_item (order_id, catalog_item_id, product_id, product_name, size_label, qty, unit_price)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [order.id, it.id, it.product_id, it.name_th, l.size, l.qty, it.unit_price],
-      );
-    }
+    await insertLines(c, order.id, app.catalog_id, lines);
+    await assertRequiredIncluded(c, applicantId, app.catalog_id, lines);
     return order.order_no as string;
+  });
+}
+
+/**
+ * รายการที่แอดมินตั้งว่า "บังคับซื้อ" ต้องอยู่ในใบสั่งจองใบแรกของนักเรียนเสมอ
+ * (ถ้าเคยชำระใบที่มีของบังคับครบแล้ว การสั่งเพิ่มรอบหลังไม่ต้องบังคับซ้ำ)
+ */
+async function assertRequiredIncluded(
+  c: PoolClient, applicantId: number, catalogId: number, lines: CartLine[],
+) {
+  const { rows: req } = await c.query(
+    `SELECT ci.id, p.name_th
+       FROM catalog_item ci JOIN product p ON p.id = ci.product_id
+      WHERE ci.catalog_id = $1 AND ci.is_active AND ci.is_required`,
+    [catalogId],
+  );
+  if (!req.length) return;
+
+  const { rows: paid } = await c.query(
+    `SELECT 1 FROM "order" WHERE applicant_id = $1 AND status IN ('PAID','PICKED_UP') LIMIT 1`,
+    [applicantId],
+  );
+  if (paid.length) return; // เคยชำระแล้ว ไม่บังคับซ้ำ
+
+  const chosen = new Set(lines.map((l) => l.catalogItemId));
+  const missing = req.filter((r: { id: number }) => !chosen.has(r.id));
+  if (missing.length)
+    throw new Error(
+      `ต้องสั่งรายการบังคับซื้อให้ครบก่อน: ${missing.map((m: { name_th: string }) => m.name_th).join(", ")}`,
+    );
+}
+
+/** ตรวจและบันทึกรายการสินค้าลงใบสั่งจอง (ยอดรวมคำนวณด้วย trigger) */
+async function insertLines(c: PoolClient, orderId: number, catalogId: number, lines: CartLine[]) {
+  const seen = new Set<number>();
+  for (const l of lines) {
+    if (seen.has(l.catalogItemId)) throw new Error("มีรายการซ้ำในใบสั่งจอง");
+    seen.add(l.catalogItemId);
+    const { rows: ir } = await c.query(
+      `SELECT ci.id, ci.unit_price, ci.max_qty, p.id AS product_id, p.name_th, p.size_required,
+              COALESCE(array_agg(ps.label) FILTER (WHERE ps.id IS NOT NULL), '{}') AS sizes
+         FROM catalog_item ci
+         JOIN product p ON p.id = ci.product_id
+         LEFT JOIN product_size ps ON ps.product_id = p.id AND ps.is_active
+        WHERE ci.id = $1 AND ci.catalog_id = $2 AND ci.is_active
+        GROUP BY ci.id, p.id`,
+      [l.catalogItemId, catalogId],
+    );
+    const it = ir[0];
+    if (!it) throw new Error("มีรายการที่ไม่อยู่ในใบสั่งจองของแผนกนี้");
+    if (l.qty < 1 || l.qty > it.max_qty) throw new Error(`จำนวนของ "${it.name_th}" ไม่ถูกต้อง`);
+    if (it.size_required && !l.size) throw new Error(`กรุณาเลือกไซซ์ของ "${it.name_th}"`);
+    if (l.size && it.sizes.length && !it.sizes.includes(l.size))
+      throw new Error(`ไซซ์ของ "${it.name_th}" ไม่ถูกต้อง`);
+
+    await c.query(
+      `INSERT INTO order_item (order_id, catalog_item_id, product_id, product_name, size_label, qty, unit_price)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [orderId, it.id, it.product_id, it.name_th, l.size, l.qty, it.unit_price],
+    );
+  }
+}
+
+/** แก้ไขรายการในใบสั่งจอง — ทำได้เฉพาะใบของตัวเองที่ยังไม่ได้ชำระ/ยังไม่ได้ส่งสลิป */
+export async function updateOrderLines(applicantId: number, orderNo: string, lines: CartLine[]) {
+  if (!lines.length) throw new Error("ไม่มีรายการสั่งจอง");
+  return tx(async (c: PoolClient) => {
+    const { rows } = await c.query(
+      `SELECT id, catalog_id, applicant_id, status::text FROM "order" WHERE order_no = $1 FOR UPDATE`,
+      [orderNo],
+    );
+    const o = rows[0];
+    if (!o || String(o.applicant_id) !== String(applicantId)) throw new Error("ไม่พบใบสั่งจองนี้");
+    if (o.status !== "PENDING_PAYMENT")
+      throw new Error(
+        o.status === "SLIP_REVIEW"
+          ? "ส่งสลิปแล้ว แก้ไขรายการไม่ได้ ถ้าต้องการสั่งเพิ่มให้รอตรวจสลิปแล้วเปิดบิลใหม่"
+          : "ใบสั่งจองนี้ชำระแล้ว แก้ไขรายการไม่ได้ ถ้าต้องการสั่งเพิ่มให้เปิดบิลใหม่",
+      );
+    await c.query(`DELETE FROM order_item WHERE order_id = $1`, [o.id]);
+    await insertLines(c, o.id, o.catalog_id, lines);
+    // QR พร้อมเพย์สร้างจากยอดปัจจุบันทุกครั้งที่เปิดหน้า จึงตรงกับยอดใหม่เอง
+    await c.query(`UPDATE "order" SET updated_at = now() WHERE id = $1`, [o.id]);
+    return orderNo;
   });
 }
 
@@ -197,4 +273,28 @@ export async function issueReceipt(c: PoolClient, orderId: number, paymentId: nu
     [orderId, paymentId, n[0].no, o[0].total_amount, staffId],
   );
   return n[0].no as string;
+}
+
+/** ประวัติการจ่ายของของใบสั่งจอง (แต่ละครั้งจ่ายอะไรไปกี่ชิ้น) */
+export async function pickupHistory(orderId: number) {
+  return query<{
+    id: number;
+    scanned_at: string;
+    is_partial: boolean;
+    note: string | null;
+    staff_name: string | null;
+    items: { name: string; size: string | null; qty: number }[];
+  }>(
+    `SELECT pk.id, pk.scanned_at, pk.is_partial, pk.note, s.full_name AS staff_name,
+            COALESCE(json_agg(json_build_object('name', oi.product_name, 'size', oi.size_label, 'qty', pi.qty)
+                     ORDER BY oi.id) FILTER (WHERE pi.id IS NOT NULL), '[]') AS items
+       FROM pickup pk
+       LEFT JOIN staff_user s ON s.id = pk.staff_id
+       LEFT JOIN pickup_item pi ON pi.pickup_id = pk.id
+       LEFT JOIN order_item oi ON oi.id = pi.order_item_id
+      WHERE pk.order_id = $1
+      GROUP BY pk.id, s.full_name
+      ORDER BY pk.scanned_at DESC`,
+    [orderId],
+  );
 }

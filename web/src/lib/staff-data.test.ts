@@ -6,7 +6,7 @@ vi.mock("./db", () => ({
 }));
 
 import { query, one } from "./db";
-import { slipQueue, orderTable, applicantTable, departments, dashboard } from "./staff-data";
+import { slipQueue, orderTable, applicantTable, applicantPage, departments, dashboard } from "./staff-data";
 
 const mockQuery = vi.mocked(query);
 const mockOne = vi.mocked(one);
@@ -16,12 +16,20 @@ describe("staff-data", () => {
     vi.clearAllMocks();
   });
 
-  it("slipQueue returns pending transfer payments", async () => {
-    const rows = [{ payment_id: 1, order_no: "ORD-001", amount: "350.00" }];
-    mockQuery.mockResolvedValueOnce(rows as never);
+  it("slipQueue returns one page of pending transfer payments with totals", async () => {
+    const rows = [{ payment_id: 1, order_no: "ORD-001", amount: "350.00", duplicates: [] }];
+    mockQuery.mockResolvedValueOnce([{ n: 45 }] as never).mockResolvedValueOnce(rows as never);
 
-    await expect(slipQueue()).resolves.toEqual(rows);
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("p.status = 'PENDING'"));
+    await expect(slipQueue({ page: 2 })).resolves.toEqual({ rows, total: 45, page: 2, pages: 3, pageSize: 20 });
+    expect(mockQuery).toHaveBeenNthCalledWith(1, expect.stringContaining("p.status = 'PENDING'"), [null]);
+    expect(mockQuery).toHaveBeenNthCalledWith(2, expect.stringContaining("LIMIT $2 OFFSET $3"), [null, 20, 20]);
+  });
+
+  it("slipQueue clamps page to range and passes search term", async () => {
+    mockQuery.mockResolvedValueOnce([{ n: 0 }] as never).mockResolvedValueOnce([] as never);
+
+    await expect(slipQueue({ q: "สมชาย", page: 9 })).resolves.toMatchObject({ total: 0, page: 1, pages: 1 });
+    expect(mockQuery).toHaveBeenNthCalledWith(2, expect.any(String), ["สมชาย", 20, 0]);
   });
 
   it("orderTable applies default and custom filter parameters", async () => {
@@ -84,5 +92,20 @@ describe("staff-data", () => {
     expect(res).toEqual({ sum, todo, byMethod, byDept, topProducts, sizeReport, daily });
     expect(mockOne).toHaveBeenCalledTimes(2);
     expect(mockQuery).toHaveBeenCalledTimes(5);
+  });
+
+  it("applicantPage counts every status from the database and pages the filtered rows", async () => {
+    mockQuery
+      .mockResolvedValueOnce([
+        { status: null, n: 1400, paid: 0, revenue: null },
+        { status: "PAID", n: 90, paid: 90, revenue: "18900.00" },
+        { status: "SLIP_REVIEW", n: 9, paid: 0, revenue: null },
+      ] as never)
+      .mockResolvedValueOnce([] as never);
+
+    const r = await applicantPage({ status: "NONE", page: 3 });
+    expect(r.counts).toMatchObject({ "": 1499, NONE: 1400, PAID: 90, SLIP_REVIEW: 9 });
+    expect(r).toMatchObject({ total: 1400, page: 3, pages: 28, paid: 90, revenue: 18900 });
+    expect(mockQuery).toHaveBeenNthCalledWith(2, expect.stringContaining("LIMIT $4 OFFSET $5"), [null, null, "NONE", 50, 100]);
   });
 });

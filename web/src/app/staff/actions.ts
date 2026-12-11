@@ -1,12 +1,13 @@
 "use server";
 
+import { backWith, guard, guardState } from "@/lib/safe-action";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { staffLogin, staffLogout, requireStaff, audit } from "@/lib/auth";
 import { tx, query } from "@/lib/db";
 import { issueReceipt } from "@/lib/orders";
 
-export async function staffLoginAction(_prev: unknown, form: FormData) {
+export const staffLoginAction = guardState(async function staffLoginAction(_prev: unknown, form: FormData) {
   const u = String(form.get("username") ?? "").trim();
   const p = String(form.get("password") ?? "");
   if (!u || !p) return { error: "กรอกชื่อผู้ใช้และรหัสผ่าน" };
@@ -18,7 +19,7 @@ export async function staffLoginAction(_prev: unknown, form: FormData) {
   }
   if (!s) return { error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
   redirect("/staff");
-}
+});
 
 export async function staffLogoutAction() {
   await staffLogout();
@@ -26,12 +27,12 @@ export async function staffLogoutAction() {
 }
 
 /** อนุมัติสลิป — ครู / การเงิน / แอดมิน */
-export async function approveSlipAction(form: FormData) {
+export const approveSlipAction = guard(async function approveSlipAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "TEACHER", "FINANCE"]);
   const paymentId = Number(form.get("paymentId"));
-  const receiptNo = await tx(async (c) => {
+  const done = await tx(async (c) => {
     const { rows } = await c.query(
-      `SELECT p.id, p.order_id, o.status::text FROM payment p JOIN "order" o ON o.id = p.order_id
+      `SELECT p.id, p.order_id, o.order_no, o.status::text FROM payment p JOIN "order" o ON o.id = p.order_id
         WHERE p.id = $1 AND p.status = 'PENDING' FOR UPDATE OF p`,
       [paymentId],
     );
@@ -45,15 +46,17 @@ export async function approveSlipAction(form: FormData) {
       `UPDATE "order" SET status='PAID', paid_at=now(), updated_at=now() WHERE id=$1 AND status <> 'PICKED_UP'`,
       [p.order_id],
     );
-    return issueReceipt(c, p.order_id, p.id, me.staffId);
+    return { receiptNo: await issueReceipt(c, p.order_id, p.id, me.staffId), orderNo: p.order_no as string };
   });
-  await audit("SLIP_APPROVE", { staffId: me.staffId, entity: "payment", entityId: paymentId, data: { receiptNo } });
+  await audit("SLIP_APPROVE", { staffId: me.staffId, entity: "payment", entityId: paymentId, data: { receiptNo: done?.receiptNo } });
   revalidatePath("/staff");
   revalidatePath("/admin/slips");
-}
+  // กลับหน้าเดิมพร้อมปุ่ม "พิมพ์ใบเสร็จ"
+  if (done) redirect(await backWith({ receipt: done.orderNo }));
+});
 
 /** ปฏิเสธสลิป — กลับไปสถานะรอชำระ */
-export async function rejectSlipAction(form: FormData) {
+export const rejectSlipAction = guard(async function rejectSlipAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "TEACHER", "FINANCE"]);
   const paymentId = Number(form.get("paymentId"));
   const reason = String(form.get("reason") ?? "").trim() || "สลิปไม่ถูกต้อง";
@@ -69,15 +72,15 @@ export async function rejectSlipAction(form: FormData) {
   await audit("SLIP_REJECT", { staffId: me.staffId, entity: "payment", entityId: paymentId, data: { reason } });
   revalidatePath("/staff");
   revalidatePath("/admin/slips");
-}
+});
 
 /** ยืนยันรับเงินสด — การเงิน / แอดมิน */
-export async function confirmCashAction(form: FormData) {
+export const confirmCashAction = guard(async function confirmCashAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "FINANCE"]);
   const orderId = Number(form.get("orderId"));
-  const receiptNo = await tx(async (c) => {
+  const cash = await tx(async (c) => {
     const { rows: o } = await c.query(
-      `SELECT id, total_amount, status::text FROM "order" WHERE id=$1 FOR UPDATE`,
+      `SELECT id, order_no, total_amount, status::text FROM "order" WHERE id=$1 FOR UPDATE`,
       [orderId],
     );
     if (!o.length || !["PENDING_PAYMENT", "SLIP_REVIEW"].includes(o[0].status)) return null;
@@ -105,28 +108,72 @@ export async function confirmCashAction(form: FormData) {
     await c.query(`UPDATE "order" SET status='PAID', paid_at=now(), payment_choice='CASH', updated_at=now() WHERE id=$1`, [
       orderId,
     ]);
-    return issueReceipt(c, orderId, pay[0].id, me.staffId);
+    return { receiptNo: await issueReceipt(c, orderId, pay[0].id, me.staffId), orderNo: o[0].order_no as string };
   });
-  await audit("CASH_CONFIRM", { staffId: me.staffId, entity: "order", entityId: orderId, data: { receiptNo } });
+  await audit("CASH_CONFIRM", { staffId: me.staffId, entity: "order", entityId: orderId, data: { receiptNo: cash?.receiptNo } });
   revalidatePath("/admin/orders");
   revalidatePath("/admin/cash");
-}
+  if (cash) redirect(await backWith({ receipt: cash.orderNo }));
+});
 
 /** จ่ายของ (สแกน QR แล้วกดรับของ) */
-export async function markPickedUpAction(form: FormData) {
+/**
+ * จ่ายของ — ผู้จ่ายของ / แอดมิน
+ * กรอกจำนวนที่จ่ายจริงต่อรายการ (give_<itemId>) ถ้าของบางอย่างไม่มีก็จ่ายเท่าที่มี
+ * ใบสั่งจองจะเป็น "รับของแล้ว" เมื่อจ่ายครบทุกชิ้น ไม่ครบจะยังค้างไว้ให้ตามจ่ายต่อได้
+ * all=1 = จ่ายที่เหลือทั้งหมด
+ */
+export const issueItemsAction = guard(async function issueItemsAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "ISSUER"]);
   const orderId = Number(form.get("orderId"));
-  await tx(async (c) => {
-    const { rows } = await c.query(`SELECT status::text FROM "order" WHERE id=$1 FOR UPDATE`, [orderId]);
-    if (rows[0]?.status !== "PAID") return;
-    await c.query(`INSERT INTO pickup (order_id, staff_id) VALUES ($1,$2)`, [orderId, me.staffId]);
-    await c.query(`UPDATE "order" SET status='PICKED_UP', picked_up_at=now(), updated_at=now() WHERE id=$1`, [orderId]);
+  const all = form.get("all") === "1";
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  const result = await tx(async (c) => {
+    const { rows: ord } = await c.query(`SELECT order_no, status::text FROM "order" WHERE id=$1 FOR UPDATE`, [orderId]);
+    if (!ord.length) throw new Error("ไม่พบใบสั่งจอง");
+    if (ord[0].status === "PICKED_UP") throw new Error("ใบสั่งจองนี้จ่ายของครบแล้ว");
+    if (ord[0].status !== "PAID") throw new Error("ใบสั่งจองนี้ยังไม่ได้ชำระเงิน จ่ายของไม่ได้");
+    const { rows: items } = await c.query<{ id: number; qty: number; issued_qty: number }>(
+      `SELECT id, qty, issued_qty FROM order_item WHERE order_id=$1 ORDER BY id FOR UPDATE`,
+      [orderId],
+    );
+    const give = items.map((i) => {
+      const left = i.qty - i.issued_qty;
+      const want = all ? left : Math.floor(Number(form.get(`give_${i.id}`) ?? 0));
+      if (!Number.isFinite(want) || want < 0) throw new Error("จำนวนที่จ่ายไม่ถูกต้อง");
+      if (want > left) throw new Error("จำนวนที่จ่ายมากกว่าที่ค้างอยู่");
+      return { id: i.id, n: want, leftAfter: left - want };
+    });
+    const total = give.reduce((s, g) => s + g.n, 0);
+    if (total === 0) throw new Error("ยังไม่ได้ระบุของที่จะจ่าย (ใส่จำนวนอย่างน้อย 1 ชิ้น)");
+    const remaining = give.reduce((s, g) => s + g.leftAfter, 0);
+    const { rows: pk } = await c.query(
+      `INSERT INTO pickup (order_id, staff_id, is_partial, note) VALUES ($1,$2,$3,$4) RETURNING id`,
+      [orderId, me.staffId, remaining > 0, note],
+    );
+    for (const g of give) {
+      if (!g.n) continue;
+      await c.query(`INSERT INTO pickup_item (pickup_id, order_item_id, qty) VALUES ($1,$2,$3)`, [pk[0].id, g.id, g.n]);
+      await c.query(`UPDATE order_item SET issued_qty = issued_qty + $2 WHERE id=$1`, [g.id, g.n]);
+    }
+    if (remaining === 0)
+      await c.query(`UPDATE "order" SET status='PICKED_UP', picked_up_at=now(), updated_at=now() WHERE id=$1`, [orderId]);
+    return { orderNo: ord[0].order_no as string, total, remaining };
   });
-  await audit("PICKUP", { staffId: me.staffId, entity: "order", entityId: orderId });
+  await audit("PICKUP", { staffId: me.staffId, entity: "order", entityId: orderId, data: { issued: result.total, remaining: result.remaining } });
   revalidatePath("/admin/orders");
-}
+  revalidatePath(`/admin/orders/${result.orderNo}`);
+  revalidatePath(`/staff/orders/${result.orderNo}`);
+  revalidatePath(`/o/${result.orderNo}`);
+});
 
-export async function closeCashSessionAction(form: FormData) {
+/** (ใช้กับปุ่มเดิม) จ่ายของที่เหลือทั้งหมด */
+export const markPickedUpAction = guard(async function markPickedUpAction(form: FormData) {
+  form.set("all", "1");
+  await issueItemsAction(form);
+});
+
+export const closeCashSessionAction = guard(async function closeCashSessionAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "FINANCE"]);
   const id = Number(form.get("sessionId"));
   const counted = Number(form.get("counted") ?? 0);
@@ -137,4 +184,4 @@ export async function closeCashSessionAction(form: FormData) {
   );
   await audit("CASH_SESSION_CLOSE", { staffId: me.staffId, entity: "cash_session", entityId: id });
   revalidatePath("/admin/cash");
-}
+});

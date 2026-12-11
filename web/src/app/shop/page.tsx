@@ -1,16 +1,38 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getApplicant } from "@/lib/auth";
-import { activeOrderOf, catalogForApplicant, activeYear } from "@/lib/orders";
+import { activeOrderOf, applicantOrders, catalogForApplicant, activeYear, orderByNo, orderItems } from "@/lib/orders";
 import { Header, Alert } from "@/components/ui";
 import { logoutAction } from "../actions";
 import ShopClient from "./shop-client";
 
-export default async function ShopPage() {
+export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const me = await getApplicant();
   if (!me) redirect("/");
+  const sp = await searchParams;
+  const editNo = typeof sp.edit === "string" ? sp.edit : null;
+  const wantNew = sp.new === "1";
 
-  const active = await activeOrderOf(me.applicantId);
-  if (active) redirect(`/o/${active.order_no}`);
+  const orders = await applicantOrders(me.applicantId);
+  const paidCount = orders.filter((o) => o.status === "PAID" || o.status === "PICKED_UP").length;
+
+  // โหมดแก้ไข: เฉพาะใบของตัวเองที่ยังไม่ได้ชำระ/ยังไม่ส่งสลิป
+  let initial: Record<number, { qty: number; size: string | null }> | undefined;
+  if (editNo) {
+    const o = await orderByNo(editNo);
+    if (!o || o.applicant_id !== me.applicantId) redirect("/shop");
+    if (o.status !== "PENDING_PAYMENT") redirect(`/o/${o.order_no}`);
+    initial = {};
+    for (const i of await orderItems(o.id))
+      if (i.catalog_item_id) initial[i.catalog_item_id] = { qty: i.qty, size: i.size_label };
+  } else {
+    // มีบิลค้างชำระ → ไปที่บิลนั้น (แก้ไขได้จากหน้านั้น)
+    const active = await activeOrderOf(me.applicantId);
+    if (active) redirect(`/o/${active.order_no}`);
+    // เคยสั่งแล้ว → เปิดบิลล่าสุด เว้นแต่กด "สั่งเพิ่ม"
+    if (orders.length && !wantNew) redirect(`/o/${orders[0].order_no}`);
+  }
+  const isExtra = !editNo && paidCount > 0;
 
   const data = await catalogForApplicant(me.applicantId);
   const year = await activeYear();
@@ -18,7 +40,7 @@ export default async function ShopPage() {
   return (
     <div className="min-h-dvh pb-32">
       <Header
-        title="เลือกเครื่องแบบและอุปกรณ์"
+        title={editNo ? "แก้ไขรายการสั่งจอง" : isExtra ? "สั่งเพิ่ม (บิลใหม่)" : "เลือกเครื่องแบบและอุปกรณ์"}
         subtitle={year?.label}
         right={
           <form action={logoutAction}>
@@ -42,6 +64,22 @@ export default async function ShopPage() {
       </div>
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-4 sm:px-6 sm:py-6">
+        {editNo && (
+          <Alert kind="info">
+            กำลังแก้ไขใบสั่งจอง <b className="tnum">{editNo}</b> — ปรับจำนวน/ไซซ์ หรือเอารายการออกได้ แล้วกดยืนยันเพื่อบันทึก{" "}
+            <Link href={`/o/${editNo}`} className="font-semibold underline underline-offset-2">
+              ยกเลิกการแก้ไข
+            </Link>
+          </Alert>
+        )}
+        {isExtra && (
+          <Alert kind="info">
+            นี่คือ<b>บิลใหม่</b>แยกจากใบเดิมที่ชำระแล้ว เลือกเฉพาะของที่ต้องการเพิ่ม{" "}
+            <Link href={`/o/${orders[0].order_no}`} className="font-semibold underline underline-offset-2">
+              กลับไปใบเดิม
+            </Link>
+          </Alert>
+        )}
         {!data ? (
           <Alert kind="error">
             ยังไม่มีใบสั่งจองสำหรับแผนกวิชานี้ กรุณาติดต่องานสหการ โรงอาหาร
@@ -57,7 +95,9 @@ export default async function ShopPage() {
                   เลือกสินค้าและจำนวนที่ต้องการ
                 </h2>
                 <p className="mt-1 text-sm text-slate-700">
-                  รายการจำเป็นถูกเลือกไว้ให้แล้ว สามารถปรับจำนวนและเลือกไซซ์ก่อนตรวจสอบรายการ
+                  {isExtra
+                    ? "เลือกสินค้าที่ต้องการสั่งเพิ่ม ปรับจำนวนและเลือกไซซ์ก่อนตรวจสอบรายการ"
+                    : "รายการจำเป็นถูกเลือกไว้ให้แล้ว สามารถปรับจำนวนและเลือกไซซ์ก่อนตรวจสอบรายการ"}
                 </p>
               </div>
               <ol aria-label="ขั้นตอนการสั่งจอง" className="grid grid-cols-3 divide-x divide-slate-200">
@@ -85,7 +125,12 @@ export default async function ShopPage() {
                 ))}
               </ol>
             </section>
-            <ShopClient items={data.items} />
+            <ShopClient
+              items={data.items}
+              initial={initial}
+              editOrderNo={editNo ?? undefined}
+              enforceRequired={paidCount === 0}
+            />
           </>
         )}
       </main>

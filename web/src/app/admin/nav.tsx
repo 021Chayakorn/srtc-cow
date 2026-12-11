@@ -9,6 +9,7 @@ import {
   IconClipboard,
   IconDashboard,
   IconDatabase,
+  IconRefresh,
   IconMenu,
   IconReceipt,
   IconSettings,
@@ -28,7 +29,8 @@ export type NavIconName =
   | "shirt"
   | "shield"
   | "settings"
-  | "database";
+  | "database"
+  | "refresh";
 
 export type NavItem = { href: string; label: string; icon: NavIconName; badge?: number };
 export type NavGroup = { title: string; items: NavItem[] };
@@ -44,6 +46,7 @@ const ICONS: Record<NavIconName, React.ComponentType<{ size?: number; className?
   shield: IconShield,
   settings: IconSettings,
   database: IconDatabase,
+  refresh: IconRefresh,
 };
 
 function Item({ it, onClick }: { it: NavItem; onClick?: () => void }) {

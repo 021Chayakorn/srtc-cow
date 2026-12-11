@@ -12,11 +12,19 @@ export default function AdminBackupPage() {
           <h2 className="text-lg font-bold text-slate-900">สำรองฐานข้อมูล (Backup)</h2>
         </div>
         <p className="text-sm text-slate-600">
-          สำหรับดาวน์โหลดไฟล์สำรองฐานข้อมูล (`.sql`) หรือรายการใบสั่งจอง (`.csv`)
+          ดาวน์โหลดไฟล์สำรองทั้งฐานข้อมูล (ใช้กู้คืนด้านล่างได้) หรือรายการใบสั่งจองเป็นไฟล์ Excel/CSV
         </p>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          ยังไม่มีเส้น API สำหรับดาวน์โหลดไฟล์สำรองในระบบ (มีเฉพาะเส้น <code className="font-mono text-slate-800">/api/admin/restore</code>)
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <a href="/api/admin/backup" download className="btn-primary">
+            ดาวน์โหลดไฟล์สำรอง (.sql)
+          </a>
+          <a href="/api/admin/backup?format=csv" download className="btn-ghost">
+            ดาวน์โหลดรายการใบสั่งจอง (.csv)
+          </a>
         </div>
+        <p className="text-xs text-slate-500">
+          ไฟล์ .sql ไม่รวมรูปสลิปและใบเสร็จ PDF (เก็บอยู่ในโฟลเดอร์ uploads ของ server) · ควรสำรองก่อนรีเซ็ตหรือกู้คืนทุกครั้ง
+        </p>
       </section>
 
       <section className="card space-y-4">

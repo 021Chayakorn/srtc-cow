@@ -52,6 +52,11 @@ export default async function AdminCatalogs({ searchParams }: PageProps<"/admin/
     }))
     .filter((group) => group.rows.length > 0);
 
+  // แสดงทีละระดับ (แท็บ) — ตอนค้นหาแสดงผลลัพธ์ทุกระดับรวมกัน
+  const levelParam = typeof sp.level === "string" ? sp.level : "";
+  const shown = q ? groups : groups.filter((g) => g.id === (groups.some((x) => x.id === levelParam) ? levelParam : groups[0]?.id));
+  const tabHref = (id: string) => `/admin/catalogs?level=${id}`;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,13 +87,23 @@ export default async function AdminCatalogs({ searchParams }: PageProps<"/admin/
         {q && <Link href="/admin/catalogs" className="btn-ghost w-full sm:w-auto">รีเซ็ต</Link>}
       </form>
 
-      {groups.length > 0 && (
+      {groups.length > 0 && !q && (
         <nav aria-label="กลุ่มระดับการศึกษา" className="flex flex-wrap gap-2">
-          {groups.map((group) => (
-            <a key={group.id} href={`#${group.id}`} className="btn-ghost btn-sm">
-              {group.title} ({group.rows.length})
-            </a>
-          ))}
+          {groups.map((group) => {
+            const active = shown[0]?.id === group.id;
+            return (
+              <Link
+                key={group.id}
+                href={tabHref(group.id)}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-xl border-2 px-3 py-1.5 text-sm font-bold transition ${
+                  active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
+                }`}
+              >
+                {group.title} <span className={active ? "text-blue-100" : "text-slate-500"}>({group.rows.length})</span>
+              </Link>
+            );
+          })}
         </nav>
       )}
 
@@ -96,38 +111,41 @@ export default async function AdminCatalogs({ searchParams }: PageProps<"/admin/
         <p role="status" className="card text-center font-medium">
           ไม่พบใบสั่งจองที่ตรงกับคำค้นหา
         </p>
-      ) : groups.map((group) => (
-        <section key={group.id} id={group.id} className="scroll-mt-24 space-y-3">
-          <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-slate-900">
+      ) : shown.map((group) => (
+        <section key={group.id} id={group.id} className="space-y-2">
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-bold text-slate-900">
             {group.title}
             <span className="text-sm font-medium text-slate-700">{group.description}</span>
             <span className="tnum rounded-full bg-blue-100 px-2.5 py-0.5 text-sm font-bold text-blue-900">
               {group.rows.length} ใบ
             </span>
           </h2>
-          <div className="table-shell overflow-x-auto">
-            <table className="w-full text-left text-base">
-              <thead className="table-head">
+          <div className="table-shell max-h-[62vh] overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="table-head sticky top-0 z-10">
                 <tr>
-                  <th className="p-3.5">รหัส</th>
-                  <th className="p-3.5">ชื่อใบสั่งจอง</th>
-                  <th className="p-3.5">แผนกที่ใช้</th>
-                  <th className="p-3.5 text-right">จำนวนรายการ</th>
-                  <th className="p-3.5"></th>
+                  <th className="hidden px-3 py-2 sm:table-cell">รหัส</th>
+                  <th className="px-3 py-2">ชื่อใบสั่งจอง</th>
+                  <th className="hidden px-3 py-2 md:table-cell">แผนกที่ใช้</th>
+                  <th className="hidden px-3 py-2 text-right sm:table-cell">รายการ</th>
+                  <th className="w-0 px-3 py-2"></th>
                 </tr>
               </thead>
               <tbody>
                 {group.rows.map((c) => (
                   <tr key={c.id} className="table-row">
-                    <td className="tnum p-3.5 font-mono text-sm font-semibold text-slate-600">{c.code}</td>
-                    <td className="p-3.5 font-bold text-slate-900">
-                      {c.name_th}
-                      {c.note && <div className="mt-0.5 text-sm font-normal text-slate-500">{c.note}</div>}
+                    <td className="tnum hidden whitespace-nowrap px-3 py-2 font-mono text-xs font-semibold text-slate-600 sm:table-cell">{c.code}</td>
+                    <td className="max-w-0 px-3 py-2 sm:max-w-80">
+                      <div className="truncate font-bold text-slate-900" title={c.note ?? undefined}>{c.name_th}</div>
+                      <div className="truncate text-xs text-slate-500 md:hidden" title={c.depts ?? undefined}>
+                        <span className="tnum sm:hidden">{c.code} · {c.items} รายการ · </span>
+                        {c.depts}
+                      </div>
                     </td>
-                    <td className="p-3.5 text-slate-700">{c.depts}</td>
-                    <td className="tnum p-3.5 text-right font-semibold">{c.items}</td>
-                    <td className="p-3.5 text-right">
-                      <Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm">แก้ไขรายการ / ราคา</Link>
+                    <td className="hidden max-w-72 truncate px-3 py-2 text-slate-700 md:table-cell" title={c.depts ?? undefined}>{c.depts}</td>
+                    <td className="tnum hidden px-3 py-2 text-right font-semibold sm:table-cell">{c.items}</td>
+                    <td className="px-3 py-2 text-right">
+                      <Link href={`/admin/catalogs/${c.id}`} className="btn-ghost btn-sm whitespace-nowrap">แก้ไข</Link>
                     </td>
                   </tr>
                 ))}

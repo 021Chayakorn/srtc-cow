@@ -30,17 +30,22 @@ export default function LoginForm() {
 
       <div>
         <label htmlFor="phone" className="label">
-          เบอร์โทรติดต่อ <span className="font-normal ">(ไม่บังคับ)</span>
+          เบอร์โทรติดต่อ <span className="text-red-600">*</span>
         </label>
         <input
           id="phone"
           name="phone"
+          type="tel"
           inputMode="tel"
+          autoComplete="tel"
           placeholder="08X-XXX-XXXX"
           className="input tnum text-center text-lg"
+          pattern="0[0-9\s\-]{8,13}"
+          title="ตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0"
+          required
         />
         <p className="mt-1.5 text-xs  sm:text-sm">
-          เผื่อเจ้าหน้าที่ติดต่อกลับ
+          จำเป็นต้องกรอก ใช้ยืนยันตัวตนครั้งถัดไปและให้เจ้าหน้าที่ติดต่อกลับ
         </p>
       </div>
 

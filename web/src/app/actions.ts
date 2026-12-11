@@ -1,33 +1,38 @@
 "use server";
 
+import { guard, guardState } from "@/lib/safe-action";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { applicantLogin, applicantLogout, getApplicant, audit } from "@/lib/auth";
-import { createOrder, orderByNo, type CartLine } from "@/lib/orders";
+import { createOrder, orderByNo, updateOrderLines, type CartLine } from "@/lib/orders";
 import { query, tx } from "@/lib/db";
 import { saveUpload } from "@/lib/files";
 
-export async function loginAction(_prev: unknown, form: FormData) {
+export const loginAction = guardState(async function loginAction(_prev: unknown, form: FormData) {
   const code = String(form.get("code") ?? "").trim();
   const phone = String(form.get("phone") ?? "").trim();
   if (!code) return { error: "กรุณากรอกรหัสผู้สมัคร" };
+  if (!phone) return { error: "กรุณากรอกเบอร์โทรติดต่อ" };
+  const phoneDigits = phone.replace(/\D/g, "");
+  if (!/^0\d{8,9}$/.test(phoneDigits) || /[^\d\s-]/.test(phone))
+    return { error: "เบอร์โทรไม่ถูกต้อง กรุณากรอกตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0 เช่น 0812345678" };
   let a;
   try {
-    a = await applicantLogin(code, phone);
+    a = await applicantLogin(code, phoneDigits);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "เข้าสู่ระบบไม่สำเร็จ" };
   }
   if (!a) return { error: "ไม่พบรหัสผู้สมัครนี้ในรายชื่อ กรุณาติดต่องานสหการ" };
   if (!a.department_id) return { error: "ยังไม่ได้กำหนดแผนกวิชาของนักเรียน กรุณาติดต่องานสหการ" };
   redirect("/shop");
-}
+});
 
 export async function logoutAction() {
   await applicantLogout();
   redirect("/");
 }
 
-export async function placeOrderAction(_prev: unknown, form: FormData) {
+export const placeOrderAction = guardState(async function placeOrderAction(_prev: unknown, form: FormData) {
   const me = await getApplicant();
   if (!me) return { error: "หมดเวลาใช้งาน กรุณากรอกรหัสใหม่" };
   let lines: CartLine[];
@@ -39,17 +44,31 @@ export async function placeOrderAction(_prev: unknown, form: FormData) {
   lines = lines.filter((l) => l && l.qty > 0);
   if (!lines.length) return { error: "กรุณาเลือกอย่างน้อย 1 รายการ" };
 
+  // บังคับมีเบอร์โทร (ผู้ที่เข้าระบบไว้ก่อนเปลี่ยนกฎต้องออกแล้วเข้าใหม่พร้อมกรอกเบอร์)
+  const ph = await query<{ phone: string | null }>(`SELECT phone FROM applicant WHERE id=$1`, [me.applicantId]);
+  if (!ph[0]?.phone?.trim())
+    return { error: "ยังไม่มีเบอร์โทรติดต่อ กรุณาออกจากระบบ แล้วเข้าใหม่พร้อมกรอกเบอร์โทร" };
+
+  const editNo = String(form.get("editOrderNo") ?? "").trim();
   let orderNo: string;
   try {
-    orderNo = await createOrder(me.applicantId, lines);
+    orderNo = editNo
+      ? await updateOrderLines(me.applicantId, editNo, lines)
+      : await createOrder(me.applicantId, lines);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
   }
-  await audit("ORDER_CREATE", { applicantId: me.applicantId, entity: "order", entityId: orderNo });
+  await audit(editNo ? "ORDER_EDIT" : "ORDER_CREATE", {
+    applicantId: me.applicantId,
+    entity: "order",
+    entityId: orderNo,
+    data: editNo ? { lines } : undefined,
+  });
+  revalidatePath(`/o/${orderNo}`);
   redirect(`/o/${orderNo}`);
-}
+});
 
-export async function choosePaymentAction(form: FormData) {
+export const choosePaymentAction = guard(async function choosePaymentAction(form: FormData) {
   const me = await getApplicant();
   const orderNo = String(form.get("orderNo"));
   const method = String(form.get("method")) === "CASH" ? "CASH" : "TRANSFER";
@@ -60,9 +79,9 @@ export async function choosePaymentAction(form: FormData) {
     method,
   ]);
   revalidatePath(`/o/${orderNo}`);
-}
+});
 
-export async function uploadSlipAction(_prev: unknown, form: FormData) {
+export const uploadSlipAction = guardState(async function uploadSlipAction(_prev: unknown, form: FormData) {
   const me = await getApplicant();
   const orderNo = String(form.get("orderNo"));
   const o = await orderByNo(orderNo);
@@ -91,9 +110,9 @@ export async function uploadSlipAction(_prev: unknown, form: FormData) {
   await audit("SLIP_UPLOAD", { applicantId: me.applicantId, entity: "order", entityId: o.order_no });
   revalidatePath(`/o/${orderNo}`);
   return { ok: true };
-}
+});
 
-export async function cancelOrderAction(form: FormData) {
+export const cancelOrderAction = guard(async function cancelOrderAction(form: FormData) {
   const me = await getApplicant();
   const orderNo = String(form.get("orderNo"));
   const o = await orderByNo(orderNo);
@@ -106,4 +125,4 @@ export async function cancelOrderAction(form: FormData) {
   );
   await audit("ORDER_CANCEL_SELF", { applicantId: me.applicantId, entity: "order", entityId: o.order_no });
   redirect("/shop");
-}
+});

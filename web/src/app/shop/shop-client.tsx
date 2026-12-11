@@ -9,10 +9,23 @@ const money = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 
 
 type Line = { qty: number; size: string | null };
 
-export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
+export default function ShopClient({
+  items,
+  initial,
+  editOrderNo,
+  enforceRequired = true,
+}: {
+  items: CatalogItemRow[];
+  /** รายการเดิม (โหมดแก้ไข) */
+  initial?: Record<number, Line>;
+  editOrderNo?: string;
+  /** บังคับรายการจำเป็น — เฉพาะบิลแรก ส่วนบิลสั่งเพิ่มเลือกได้อิสระ */
+  enforceRequired?: boolean;
+}) {
   const [lines, setLines] = useState<Record<number, Line>>(() => {
+    if (initial) return { ...initial };
     const init: Record<number, Line> = {};
-    for (const it of items) if (it.is_required) init[it.catalog_item_id] = { qty: 1, size: null };
+    if (enforceRequired) for (const it of items) if (it.is_required) init[it.catalog_item_id] = { qty: 1, size: null };
     return init;
   });
   const [confirm, setConfirm] = useState(false);
@@ -38,7 +51,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
     [items, lines],
   );
   const total = chosen.reduce((s, { it, line }) => s + Number(it.unit_price) * line.qty, 0);
-  const requiredCount = items.filter((it) => it.is_required).length;
+  const requiredCount = enforceRequired ? items.filter((it) => it.is_required).length : 0;
   const selectedRequiredCount = chosen.filter(({ it }) => it.is_required).length;
   const sections = [
     {
@@ -59,7 +72,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
     if (!chosen.length) return setWarn("กรุณาเลือกอย่างน้อย 1 รายการ");
     const missingSize = chosen.find(({ it, line }) => it.size_required && !line.size);
     if (missingSize) return setWarn(`กรุณาเลือกไซซ์ของ "${missingSize.it.product_name}"`);
-    const missingRequired = items.find((it) => it.is_required && !lines[it.catalog_item_id]?.qty);
+    const missingRequired = enforceRequired && items.find((it) => it.is_required && !lines[it.catalog_item_id]?.qty);
     if (missingRequired) return setWarn(`"${missingRequired.product_name}" เป็นรายการที่ต้องสั่งทุกคน`);
     setWarn(null);
     setConfirm(true);
@@ -101,7 +114,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
                               <h3 className="text-base font-bold leading-snug text-slate-900 sm:text-lg">
                                 {it.product_name}
                               </h3>
-                              {it.is_required && (
+                              {enforceRequired && it.is_required && (
                                 <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-700">
                                   จำเป็น
                                 </span>
@@ -220,7 +233,11 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
                   </div>
                 )}
                 <span className="text-xs font-medium text-slate-700">
-                  {requiredCount > 0 ? `รายการจำเป็น ${selectedRequiredCount}/${requiredCount}` : "ไม่มีรายการจำเป็น"}
+                  {requiredCount > 0
+                    ? `รายการจำเป็น ${selectedRequiredCount}/${requiredCount}`
+                    : enforceRequired
+                      ? "ไม่มีรายการจำเป็น"
+                      : "สั่งเพิ่ม เลือกได้ตามต้องการ"}
                 </span>
               </div>
               <div className="tnum truncate text-xl font-bold text-slate-900 sm:text-2xl">
@@ -276,6 +293,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
             )}
 
             <form action={action} className="space-y-2.5">
+              {editOrderNo && <input type="hidden" name="editOrderNo" value={editOrderNo} />}
               <input
                 type="hidden"
                 name="cart"
@@ -289,7 +307,7 @@ export default function ShopClient({ items }: { items: CatalogItemRow[] }) {
               />
               <button type="submit" className="btn-ok w-full" disabled={pending}>
                 <IconCheck size={20} />
-                <span>{pending ? "กำลังบันทึก..." : "ยืนยัน และไปหน้าชำระเงิน"}</span>
+                <span>{pending ? "กำลังบันทึก..." : editOrderNo ? "บันทึกการแก้ไข" : "ยืนยัน และไปหน้าชำระเงิน"}</span>
               </button>
               <button type="button" onClick={() => setConfirm(false)} className="btn-ghost w-full">
                 กลับไปแก้ไข

@@ -1,19 +1,37 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { loginAction } from "./actions";
 import { IconAlert } from "@/components/icons";
+import NameSearch from "./name-search";
 
 export default function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, null as { error?: string } | null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
 
   return (
     <form action={action} className="space-y-4">
+      <NameSearch
+        onPick={(code, name) => {
+          setPicked(name);
+          if (codeInput.current) codeInput.current.value = code;
+          codeInput.current?.focus();
+        }}
+      />
+
+      <div className="flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+        หรือกรอกรหัสเอง
+        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+      </div>
+
       <div>
         <label htmlFor="code" className="label">
           รหัสผู้สมัคร 11 หลัก
         </label>
         <input
+          ref={codeInput}
           id="code"
           name="code"
           inputMode="numeric"
@@ -24,7 +42,11 @@ export default function LoginForm() {
           required
         />
         <p className="mt-1.5 text-xs sm:text-sm">
-          ดูได้จากใบสมัครเรียน (ตัวเลข 11 หลัก)
+          {picked ? (
+            <span className="font-semibold text-green-700">เลือกชื่อ: {picked} — ตรวจรหัสให้ตรงแล้วกรอกเบอร์โทร</span>
+          ) : (
+            "ดูได้จากใบสมัครเรียน (ตัวเลข 11 หลัก)"
+          )}
         </p>
       </div>
 

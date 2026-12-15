@@ -247,8 +247,59 @@ body {
     page-break-inside: avoid;
   }
   .receipt-sheet .receipt-logo img {
-    width: 4.5rem !important;
-    height: 4.5rem !important;
+    width: 3rem !important;
+    height: 3rem !important;
+  }
+
+  /* ---- จัดใบเสร็จให้แน่นขึ้นเฉพาะตอนพิมพ์ (หน้าจอคงเดิม) ---- */
+  .receipt-page {
+    padding: 8mm 12mm !important;
+  }
+  .receipt-sheet {
+    padding: 5mm 6mm !important;
+  }
+  /* หัวกระดาษ */
+  .receipt-sheet .receipt-logo {
+    margin-bottom: 0.15rem !important;
+  }
+  .receipt-sheet > div:first-of-type {
+    padding-bottom: 0.4rem !important;
+  }
+  .receipt-sheet .text-2xl {
+    margin-top: 0.2rem !important;
+    font-size: 1.25rem !important;
+    line-height: 1.3 !important;
+  }
+  .receipt-sheet .text-lg {
+    font-size: 1rem !important;
+    line-height: 1.35 !important;
+  }
+  /* ระยะห่างระหว่างบล็อก */
+  .receipt-sheet .mt-5 {
+    margin-top: 0.6rem !important;
+  }
+  .receipt-sheet .mt-10 {
+    margin-top: 1.6rem !important;
+  }
+  .receipt-sheet .gap-y-1\.5 {
+    row-gap: 0.1rem !important;
+  }
+  /* ตารางรายการ */
+  .receipt-sheet table th,
+  .receipt-sheet table td {
+    padding-top: 0.22rem !important;
+    padding-bottom: 0.22rem !important;
+  }
+  .receipt-sheet table tfoot td {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+  /* ช่องลงชื่อ */
+  .receipt-sheet .space-y-2 > * + * {
+    margin-top: 0.25rem !important;
+  }
+  .receipt-sheet .leading-relaxed {
+    line-height: 1.4 !important;
   }
   .no-print { display: none !important; }
   body {

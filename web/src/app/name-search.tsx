@@ -18,7 +18,9 @@ function Highlight({ text, q }: { text: string; q: string }) {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="rounded bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-500/40">{text.slice(i, i + q.length)}</mark>
+      <mark className="rounded bg-yellow-200 px-0.5" style={{ color: "#111827" }}>
+        {text.slice(i, i + q.length)}
+      </mark>
       {text.slice(i + q.length)}
     </>
   );
@@ -88,11 +90,11 @@ export default function NameSearch({ onPick }: { onPick: (code: string, name: st
       </p>
 
       {open && (state !== "idle" || items.length > 0) && (
-        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl">
           {state === "loading" && <div className="p-3 text-sm text-slate-500">กำลังค้นหา...</div>}
 
           {state === "empty" && (
-            <div className="flex items-start gap-2 p-3 text-sm text-slate-600 dark:text-slate-300">
+            <div className="flex items-start gap-2 p-3 text-sm text-slate-600">
               <IconAlert size={16} className="mt-0.5 text-amber-500" />
               <span>ไม่พบชื่อนี้ ลองพิมพ์เฉพาะชื่อจริงโดยไม่ต้องใส่คำนำหน้า หรือติดต่องานสหการ</span>
             </div>
@@ -103,7 +105,7 @@ export default function NameSearch({ onPick }: { onPick: (code: string, name: st
           )}
 
           {items.length > 0 && (
-            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
               {items.map((h) => (
                 <li key={h.applicant_code}>
                   <button
@@ -113,9 +115,9 @@ export default function NameSearch({ onPick }: { onPick: (code: string, name: st
                       setOpen(false);
                       setQ(h.full_name);
                     }}
-                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left hover:bg-blue-50 dark:hover:bg-slate-800"
+                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left hover:bg-blue-50"
                   >
-                    <span className="font-semibold">
+                    <span className="font-semibold text-slate-900">
                       <Highlight text={h.full_name} q={q.trim()} />
                     </span>
                     <span className="text-xs text-slate-500">

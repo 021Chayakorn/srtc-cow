@@ -338,3 +338,75 @@ export async function outstandingItems(opts: { partialOnly?: boolean; department
     [departmentId, partialOnly],
   );
 }
+
+/** รายการสินค้าที่แต่ละคนสั่ง (ใช้ในใบรายชื่อสำหรับพิมพ์) */
+export async function orderItemsByApplicant(departmentId: number | null, q: string | null) {
+  return query<{ applicant_id: number; product_name: string; size_label: string | null; qty: number }>(
+    `SELECT o.applicant_id, oi.product_name, oi.size_label, oi.qty
+       FROM order_item oi
+       JOIN "order" o ON o.id = oi.order_id AND o.status <> 'CANCELLED'
+       JOIN applicant a ON a.id = o.applicant_id
+      WHERE a.is_active
+        AND ($1::int IS NULL OR a.department_id = $1)
+        AND ($2::text IS NULL OR a.full_name ILIKE '%'||$2||'%' OR a.applicant_code LIKE $2||'%')
+      ORDER BY o.applicant_id, oi.id`,
+    [departmentId, q],
+  );
+}
+
+/** ใบเสร็จทั้งหมดของแผนก (สำหรับพิมพ์ยกแผนก คนละแผ่น) */
+export async function receiptsForPrint(departmentId: number | null, q: string | null) {
+  const orders = await query<{
+    order_id: number;
+    order_no: string;
+    total_amount: string;
+    full_name: string;
+    applicant_code: string;
+    dept_code: string | null;
+    dept_name: string | null;
+    level_name: string | null;
+    pickup_date: string | null;
+    payment_method: string | null;
+    receipt_no: string;
+    issued_at: string;
+    amount: string;
+  }>(
+    `SELECT o.id AS order_id, o.order_no, o.total_amount,
+            a.full_name, a.applicant_code,
+            d.code AS dept_code, d.name_th AS dept_name, l.name_th AS level_name,
+            ay.pickup_date, pay.method::text AS payment_method,
+            r.receipt_no, r.issued_at, r.amount
+       FROM receipt r
+       JOIN "order" o ON o.id = r.order_id
+       JOIN applicant a ON a.id = o.applicant_id
+       LEFT JOIN department d ON d.id = a.department_id
+       LEFT JOIN education_level l ON l.id = a.level_id
+       JOIN academic_year ay ON ay.id = o.academic_year_id
+       LEFT JOIN LATERAL (
+         SELECT method FROM payment WHERE order_id = o.id AND status = 'APPROVED' LIMIT 1
+       ) pay ON true
+      WHERE r.void_at IS NULL
+        AND ($1::int IS NULL OR a.department_id = $1)
+        AND ($2::text IS NULL OR a.full_name ILIKE '%'||$2||'%' OR a.applicant_code LIKE $2||'%'
+             OR o.order_no LIKE '%'||$2||'%')
+      ORDER BY d.code NULLS LAST, a.first_name, a.last_name, r.receipt_no`,
+    [departmentId, q],
+  );
+  if (!orders.length) return [];
+
+  const items = await query<{
+    id: number; order_id: number; product_name: string; size_label: string | null;
+    qty: number; line_total: string;
+  }>(
+    `SELECT id, order_id, product_name, size_label, qty, line_total
+       FROM order_item WHERE order_id = ANY($1::bigint[]) ORDER BY id`,
+    [orders.map((o) => o.order_id)],
+  );
+  const byOrder = new Map<number, typeof items>();
+  for (const i of items) {
+    const list = byOrder.get(i.order_id) ?? [];
+    list.push(i);
+    byOrder.set(i.order_id, list);
+  }
+  return orders.map((o) => ({ ...o, items: byOrder.get(o.order_id) ?? [] }));
+}

@@ -301,6 +301,47 @@ body {
   .receipt-sheet .leading-relaxed {
     line-height: 1.4 !important;
   }
+  /* ---- ใบรายชื่อยกแผนก: ตารางยาวข้ามหน้าได้ หัวตารางซ้ำทุกหน้า ---- */
+  .print-report {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 8mm 10mm !important;
+  }
+  .print-report table {
+    font-size: 9pt;
+    width: 100% !important;
+  }
+  .print-report thead {
+    display: table-header-group;
+  }
+  .print-report tfoot {
+    display: table-footer-group;
+  }
+  .print-report tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* ---- พิมพ์ใบเสร็จยกแผนก: 1 ใบ = 1 แผ่น ---- */
+  .receipt-batch {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .receipt-batch > div {
+    gap: 0 !important;
+  }
+  .receipt-batch .receipt-sheet {
+    margin: 0 !important;
+    padding: 5mm 6mm !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  .receipt-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
   .no-print { display: none !important; }
   body {
     background: #ffffff !important;

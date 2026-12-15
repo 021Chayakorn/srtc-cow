@@ -52,9 +52,17 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-blue-950">ใบสั่งจอง รายคน / รายแผนก</h1>
-        <form action={expireOrdersAction}>
-          <button className="btn-ghost btn-sm">ยกเลิกใบที่เลยกำหนดชำระ</button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/orders/receipts${qs({ page: "", status: "" })}`} className="btn-ghost btn-sm">
+            พิมพ์ใบเสร็จยกแผนก
+          </Link>
+          <Link href={`/admin/orders/print${qs({ page: "" })}`} className="btn-ghost btn-sm">
+            พิมพ์รายชื่อยกแผนก
+          </Link>
+          <form action={expireOrdersAction}>
+            <button className="btn-ghost btn-sm">ยกเลิกใบที่เลยกำหนดชำระ</button>
+          </form>
+        </div>
       </div>
 
       <InstantSearch depts={deptOptions(depts, "code")} />

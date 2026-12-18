@@ -410,3 +410,43 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
   }
   return orders.map((o) => ({ ...o, items: byOrder.get(o.order_id) ?? [] }));
 }
+
+export type CashRow = {
+  order_id: number;
+  order_no: string;
+  amount: string;
+  created_at: string;
+  expires_at: string | null;
+  applicant_code: string;
+  full_name: string;
+  phone: string | null;
+  dept_name: string | null;
+  level_name: string | null;
+};
+
+/** คิวรอรับเงินสด: คนที่เลือกจ่ายเงินสดแล้วยังไม่ได้มาจ่าย (แสดงคู่กับคิวตรวจสลิป) */
+export async function cashQueue(opts: { q?: string | null; page?: number; pageSize?: number } = {}) {
+  const { q = null, pageSize = 20 } = opts;
+  const where = `o.status = 'PENDING_PAYMENT' AND o.payment_choice = 'CASH'
+       AND ($1::text IS NULL OR a.full_name ILIKE '%' || $1 || '%' OR a.applicant_code LIKE $1 || '%' OR o.order_no LIKE '%' || $1 || '%')`;
+  const from = `FROM "order" o JOIN applicant a ON a.id = o.applicant_id`;
+
+  const totalRow = await query<{ n: number }>(`SELECT count(*)::int AS n ${from} WHERE ${where}`, [q]);
+  const total = totalRow[0]?.n ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, opts.page ?? 1), pages);
+
+  const rows = await query<CashRow>(
+    `SELECT o.id AS order_id, o.order_no, o.total_amount AS amount, o.created_at, o.expires_at,
+            a.applicant_code, a.full_name, a.phone,
+            d.name_th AS dept_name, l.name_th AS level_name
+       ${from}
+       LEFT JOIN department d ON d.id = a.department_id
+       LEFT JOIN education_level l ON l.id = a.level_id
+      WHERE ${where}
+      ORDER BY o.created_at
+      LIMIT $2 OFFSET $3`,
+    [q, pageSize, (page - 1) * pageSize],
+  );
+  return { rows, total, page, pages, pageSize };
+}

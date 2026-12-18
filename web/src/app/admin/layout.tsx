@@ -22,8 +22,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       title: "งานประจำวัน",
       items: [
         { href: "/admin", label: "แดชบอร์ด", icon: "dashboard" },
-        { href: "/admin/slips", label: "ตรวจสลิป", icon: "receipt", badge: counts?.slips },
-        { href: "/admin/orders", label: "ใบสั่งจอง", icon: "clipboard", badge: counts?.cash },
+        { href: "/admin/slips", label: "ตรวจการชำระเงิน", icon: "receipt", badge: (counts?.slips ?? 0) + (counts?.cash ?? 0) },
+        { href: "/admin/orders", label: "ใบสั่งจอง", icon: "clipboard" },
         { href: "/admin/cash", label: "เงินสดรายวัน", icon: "banknote" },
       ],
     },

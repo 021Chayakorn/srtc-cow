@@ -2,13 +2,14 @@ import { one, thaiDateTime } from "@/lib/db";
 import { IconAlert } from "@/components/icons";
 import {
   saveYearAction, savePromptPayAction, saveSlipSettingAction,
-  saveNotifySettingAction, saveLoginSettingAction, saveSettingAction,
+  saveNotifySettingAction, saveLoginSettingAction, saveOrderingSettingAction, saveSettingAction,
 } from "../actions";
 
 type PromptPay = { type?: string; target?: string; name?: string };
 type Slip = { max_size_mb?: number; accept?: string[] };
 type Notify = { before_expire_minutes?: number; channel?: string };
 type Login = { max_fail?: number; lock_minutes?: number };
+type Ordering = { enabled?: boolean };
 
 const FILE_TYPES = [
   { v: "image/jpeg", l: "รูป JPG" },
@@ -46,6 +47,7 @@ export default async function AdminSettings() {
   const slip = await setting<Slip>("slip");
   const notify = await setting<Notify>("notify");
   const login = await setting<Login>("login");
+  const ordering = await setting<Ordering>("ordering");
 
   const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 16) : "");
   const ymd = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : "");
@@ -56,6 +58,29 @@ export default async function AdminSettings() {
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">ตั้งค่าระบบ</h1>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
+      <Card
+        title="การสั่งจอง"
+        desc="ปิดรับรายการใหม่ชั่วคราว โดยใบสั่งจองเดิมยังชำระเงินและส่งสลิปได้"
+        open
+      >
+        <form action={saveOrderingSettingAction} className="space-y-3">
+          <label className="flex items-center gap-3 text-sm font-semibold text-slate-800">
+            <input
+              type="checkbox"
+              name="enabled"
+              value="on"
+              defaultChecked={ordering.value.enabled !== false}
+              className="h-5 w-5 accent-blue-700"
+            />
+            เปิดรับสั่งจอง
+          </label>
+          <p className="text-sm text-slate-500">
+            เมื่อนำเครื่องหมายออกและบันทึก นักเรียนจะสร้างหรือแก้ไขใบสั่งจองไม่ได้
+          </p>
+          <button className="btn-primary">บันทึกสถานะการสั่งจอง</button>
+        </form>
+      </Card>
+
       {year && (
         <Card title={`ปีการศึกษา ${year.year_be}`} desc="ช่วงเวลาเปิดสั่งจอง อายุใบสั่งจอง และวันนัดรับของ" open>
           <form action={saveYearAction} className="grid gap-3.5 sm:grid-cols-2">

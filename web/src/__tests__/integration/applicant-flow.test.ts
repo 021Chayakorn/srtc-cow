@@ -68,6 +68,45 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     await resetTestData();
   });
 
+  it("rejects order submission while system ordering is disabled", async () => {
+    const [app] = await getSeededApplicants(1);
+    const loginForm = new FormData();
+    loginForm.set("code", app.applicant_code);
+    loginForm.set("phone", "0891112222");
+    await expect(actions.loginAction(null, loginForm)).rejects.toThrow("NEXT_REDIRECT:/shop");
+
+    const previousSetting = await one<{ value: { enabled?: boolean } }>(
+      `SELECT value FROM app_setting WHERE key = 'ordering'`,
+    );
+    try {
+      await pool.query(
+        `INSERT INTO app_setting (key,value,updated_at) VALUES ('ordering','{"enabled":false}'::jsonb,now())
+         ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+      );
+
+      const form = new FormData();
+      form.set("cart", JSON.stringify([{ catalogItemId: 1, qty: 1, size: null }]));
+      await expect(actions.placeOrderAction(null, form)).resolves.toEqual({
+        error: "ขณะนี้ปิดรับสั่งจองแล้ว",
+      });
+
+      const count = await one<{ count: string }>(
+        `SELECT count(*)::text AS count FROM "order" WHERE applicant_id = $1`,
+        [app.id],
+      );
+      expect(count?.count).toBe("0");
+    } finally {
+      if (previousSetting) {
+        await pool.query(
+          `UPDATE app_setting SET value=$1::jsonb, updated_at=now() WHERE key='ordering'`,
+          [JSON.stringify(previousSetting.value)],
+        );
+      } else {
+        await pool.query(`DELETE FROM app_setting WHERE key='ordering'`);
+      }
+    }
+  });
+
   afterAll(async () => {
     delete process.env.UPLOAD_DIR;
     await rm(tmpUploadDir, { recursive: true, force: true });

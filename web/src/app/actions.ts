@@ -4,7 +4,7 @@ import { guard, guardState } from "@/lib/safe-action";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { applicantLogin, applicantLogout, getApplicant, audit } from "@/lib/auth";
-import { createOrder, orderByNo, updateOrderLines, type CartLine } from "@/lib/orders";
+import { createOrder, orderByNo, orderingEnabled, updateOrderLines, type CartLine } from "@/lib/orders";
 import { query, tx } from "@/lib/db";
 import { saveUpload } from "@/lib/files";
 
@@ -35,6 +35,7 @@ export async function logoutAction() {
 export const placeOrderAction = guardState(async function placeOrderAction(_prev: unknown, form: FormData) {
   const me = await getApplicant();
   if (!me) return { error: "หมดเวลาใช้งาน กรุณากรอกรหัสใหม่" };
+  if (!(await orderingEnabled())) return { error: "ขณะนี้ปิดรับสั่งจองแล้ว" };
   let lines: CartLine[];
   try {
     lines = JSON.parse(String(form.get("cart") ?? "[]"));

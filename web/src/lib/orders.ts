@@ -23,6 +23,13 @@ export async function activeYear() {
   );
 }
 
+export async function orderingEnabled() {
+  const setting = await one<{ value: { enabled?: boolean } }>(
+    `SELECT value FROM app_setting WHERE key = 'ordering'`,
+  );
+  return setting?.value?.enabled !== false;
+}
+
 /** รายการของตามแผนกของนักเรียนคนนั้น */
 export async function catalogForApplicant(applicantId: number) {
   const cat = await one<{ id: number; name_th: string; note: string | null }>(

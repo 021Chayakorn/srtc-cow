@@ -30,7 +30,7 @@ export default async function Home() {
       </div>
 
       <p className="mt-4 text-center text-sm text-red-600 underline underline-offset-4">
-        หากไม่พบชื่อ กรุณาติดต่องานสหการ โรงอาหาร
+        หากไม่พบรหัสผู้สมัคร กรุณาติดต่องานสหการ โรงอาหาร
       </p>
 
       <div className="mt-6 text-center">

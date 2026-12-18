@@ -16,6 +16,7 @@ import {
   activeOrderOf,
   createOrder,
   issueReceipt,
+  orderingEnabled,
 } from "./orders";
 
 const mockQuery = vi.mocked(query);
@@ -33,6 +34,14 @@ describe("orders", () => {
 
     await expect(activeYear()).resolves.toEqual(year);
     expect(mockOne).toHaveBeenCalledTimes(1);
+  });
+
+  it("orderingEnabled defaults to on unless explicitly disabled", async () => {
+    mockOne.mockResolvedValueOnce(null);
+    await expect(orderingEnabled()).resolves.toBe(true);
+
+    mockOne.mockResolvedValueOnce({ value: { enabled: false } });
+    await expect(orderingEnabled()).resolves.toBe(false);
   });
 
   describe("catalogForApplicant", () => {

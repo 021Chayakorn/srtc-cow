@@ -388,6 +388,24 @@ export const saveLoginSettingAction = guard(async function saveLoginSettingActio
   revalidatePath("/admin/settings");
 });
 
+export const saveOrderingSettingAction = guard(async function saveOrderingSettingAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const enabled = b(form, "enabled");
+  await query(
+    `INSERT INTO app_setting (key,value,updated_at) VALUES ('ordering', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+    [JSON.stringify({ enabled })],
+  );
+  await audit("SETTING_ORDERING", {
+    staffId: me.staffId,
+    entity: "app_setting",
+    entityId: "ordering",
+    data: { enabled },
+  });
+  revalidatePath("/admin/settings");
+  revalidatePath("/shop");
+});
+
 export const saveYearAction = guard(async function saveYearAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);
   const id = Number(form.get("id"));

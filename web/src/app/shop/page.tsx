@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getApplicant } from "@/lib/auth";
-import { activeOrderOf, applicantOrders, catalogForApplicant, activeYear, orderByNo, orderItems } from "@/lib/orders";
+import { activeOrderOf, applicantOrders, catalogForApplicant, activeYear, orderByNo, orderItems, orderingEnabled } from "@/lib/orders";
 import { Header, Alert } from "@/components/ui";
 import { logoutAction } from "../actions";
 import ShopClient from "./shop-client";
@@ -32,6 +32,34 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
     // เคยสั่งแล้ว → เปิดบิลล่าสุด เว้นแต่กด "สั่งเพิ่ม"
     if (orders.length && !wantNew) redirect(`/o/${orders[0].order_no}`);
   }
+
+  if (!(await orderingEnabled())) {
+    const previousOrderNo = editNo ?? orders[0]?.order_no;
+    return (
+      <div className="min-h-dvh">
+        <Header
+          title="ระบบสั่งจองเครื่องแบบ"
+          right={
+            <form action={logoutAction}>
+              <button className="btn-danger btn-sm border border-red-800">ออกจากระบบ</button>
+            </form>
+          }
+        />
+        <main className="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6">
+          <Alert kind="warn">
+            ขณะนี้ปิดรับสั่งจองชั่วคราว ไม่สามารถสร้างหรือแก้ไขรายการสั่งจองได้
+            ใบสั่งจองเดิมยังสามารถดำเนินการชำระเงินหรือส่งสลิปได้ตามปกติ
+          </Alert>
+          {previousOrderNo && (
+            <Link href={`/o/${previousOrderNo}`} className="btn-ghost inline-flex">
+              ดูใบสั่งจองเดิม
+            </Link>
+          )}
+        </main>
+      </div>
+    );
+  }
+
   const isExtra = !editNo && paidCount > 0;
 
   const data = await catalogForApplicant(me.applicantId);

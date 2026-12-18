@@ -20,6 +20,8 @@ export type ReceiptOrder = {
   level_name: string | null;
   pickup_date: string | Date | null;
   payment_method: string | null;
+  cash_received?: string | null;
+  cash_change?: string | null;
 };
 
 export type ReceiptInfo = {
@@ -109,6 +111,18 @@ export function ReceiptSheet({
             <td className="py-3" colSpan={2}>รวมทั้งสิ้น</td>
             <td className="tnum py-3 text-right">{baht(r?.amount ?? o.total_amount)} บาท</td>
           </tr>
+          {o.payment_method === "CASH" && o.cash_received && (
+            <>
+              <tr className="text-sm">
+                <td className="py-0.5" colSpan={2}>รับเงินมา</td>
+                <td className="tnum py-0.5 text-right">{baht(o.cash_received)} บาท</td>
+              </tr>
+              <tr className="text-sm">
+                <td className="py-0.5" colSpan={2}>เงินทอน</td>
+                <td className="tnum py-0.5 text-right">{baht(o.cash_change ?? 0)} บาท</td>
+              </tr>
+            </>
+          )}
         </tfoot>
       </table>
 

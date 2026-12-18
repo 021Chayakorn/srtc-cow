@@ -367,6 +367,8 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
     level_name: string | null;
     pickup_date: string | null;
     payment_method: string | null;
+    cash_received: string | null;
+    cash_change: string | null;
     receipt_no: string;
     issued_at: string;
     amount: string;
@@ -375,6 +377,7 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
             a.full_name, a.applicant_code,
             d.code AS dept_code, d.name_th AS dept_name, l.name_th AS level_name,
             ay.pickup_date, pay.method::text AS payment_method,
+            pay.cash_received, pay.cash_change,
             r.receipt_no, r.issued_at, r.amount
        FROM receipt r
        JOIN "order" o ON o.id = r.order_id
@@ -383,7 +386,7 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
        LEFT JOIN education_level l ON l.id = a.level_id
        JOIN academic_year ay ON ay.id = o.academic_year_id
        LEFT JOIN LATERAL (
-         SELECT method FROM payment WHERE order_id = o.id AND status = 'APPROVED' LIMIT 1
+         SELECT method, cash_received, cash_change FROM payment WHERE order_id = o.id AND status = 'APPROVED' LIMIT 1
        ) pay ON true
       WHERE r.void_at IS NULL
         AND ($1::int IS NULL OR a.department_id = $1)

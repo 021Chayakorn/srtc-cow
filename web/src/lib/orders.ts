@@ -79,6 +79,8 @@ export type OrderFull = {
   receipt_no: string | null;
   payment_status: string | null;
   payment_method: string | null;
+  cash_received: string | null;
+  cash_change: string | null;
   slip_file_id: string | null;
 };
 
@@ -90,6 +92,7 @@ export async function orderByNo(orderNo: string) {
             d.name_th AS dept_name, l.name_th AS level_name,
             c.name_th AS catalog_name, ay.pickup_date,
             r.receipt_no, p.status::text AS payment_status, p.method::text AS payment_method,
+            p.cash_received, p.cash_change,
             p.slip_file_id::text
        FROM "order" o
        JOIN applicant a ON a.id = o.applicant_id

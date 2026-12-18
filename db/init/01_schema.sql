@@ -337,9 +337,12 @@ CREATE TABLE payment (
   reject_reason    text,
   -- กรณีเงินสด
   cash_session_id  bigint REFERENCES cash_session(id),
+  cash_received    numeric(12,2),                -- เงินที่รับมาจากผู้ชำระ
+  cash_change      numeric(12,2) GENERATED ALWAYS AS (GREATEST(COALESCE(cash_received,0) - amount, 0)) STORED,
   received_by      integer REFERENCES staff_user(id),
   received_at      timestamptz,
   created_at       timestamptz NOT NULL DEFAULT now(),
+  CHECK (cash_received IS NULL OR cash_received >= amount),
   CHECK (method <> 'TRANSFER' OR status <> 'APPROVED' OR slip_file_id IS NOT NULL),
   CHECK (method <> 'CASH'     OR status <> 'APPROVED' OR cash_session_id IS NOT NULL)
 );

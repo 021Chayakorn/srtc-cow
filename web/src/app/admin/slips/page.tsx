@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cashQueue, slipQueue } from "@/lib/staff-data";
 import { SlipQueue } from "@/components/slip-queue";
 import { CashQueue } from "@/components/cash-queue";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export default async function AdminSlips({ searchParams }: PageProps<"/admin/slips">) {
   const sp = await searchParams;
@@ -22,7 +23,10 @@ export default async function AdminSlips({ searchParams }: PageProps<"/admin/sli
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-blue-950">ตรวจการชำระเงิน</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold text-blue-950">ตรวจการชำระเงิน</h1>
+        <AutoRefresh seconds={10} label="อัปเดตอัตโนมัติทุก 10 วินาที" />
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {tabs.map((t) => {

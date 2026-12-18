@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/auth";
-import { slipQueue, applicantPage, departments } from "@/lib/staff-data";
+import { slipQueue, cashQueue, applicantPage, departments } from "@/lib/staff-data";
 import { Pager } from "@/components/pager";
 import { Header, StatusBadge } from "@/components/ui";
 import { SlipQueue } from "@/components/slip-queue";
+import { CashQueue } from "@/components/cash-queue";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { InstantSearch } from "@/components/instant-search";
 import { deptOptions, levelShort } from "@/lib/level";
 import { staffLogoutAction } from "./actions";
@@ -20,13 +22,25 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
   const slipPage = Number(sp.sp) || 1;
 
   const canReviewSlips = me.roles.some((r) => ["ADMIN", "TEACHER", "FINANCE"].includes(r));
-  const [slips, depts, list] = await Promise.all([
+  const canTakeCash = me.roles.some((r) => ["ADMIN", "FINANCE"].includes(r));
+  const cashQ = typeof sp.cq === "string" && sp.cq.trim() ? sp.cq.trim() : null;
+  const cashPage = Number(sp.cp) || 1;
+  const [slips, cash, depts, list] = await Promise.all([
     canReviewSlips ? slipQueue({ q: slipQ, page: slipPage }) : Promise.resolve(null),
+    canTakeCash ? cashQueue({ q: cashQ, page: cashPage }) : Promise.resolve(null),
     departments(),
     applicantPage({ departmentId: deptId, q, page: Number(sp.page) || 1 }),
   ]);
   const tab =
-    sp.tab === "list" || !slips ? "list" : sp.tab === "slips" ? "slips" : slips.total > 0 && !deptId && !q ? "slips" : "list";
+    sp.tab === "cash" && cash
+      ? "cash"
+      : sp.tab === "list" || !slips
+        ? "list"
+        : sp.tab === "slips"
+          ? "slips"
+          : slips.total > 0 && !deptId && !q
+            ? "slips"
+            : "list";
   const keep: Record<string, string> = { tab };
   if (deptId) keep.dept = String(deptId);
   if (q) keep.q = q;
@@ -61,6 +75,7 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
           <nav className="flex gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1" aria-label="เลือกส่วน">
             {[
               { v: "slips", label: "สลิปรอตรวจ", n: slips.total, warn: slips.total > 0 },
+              ...(cash ? [{ v: "cash", label: "เงินสด", n: cash.total, warn: cash.total > 0 }] : []),
               { v: "list", label: "ค้นหานักเรียน", n: list.counts[""], warn: false },
             ].map((t) => {
               const p = new URLSearchParams();
@@ -83,6 +98,27 @@ export default async function StaffHome({ searchParams }: PageProps<"/staff">) {
               );
             })}
           </nav>
+        )}
+
+        {(tab === "slips" || tab === "cash") && (
+          <div className="flex justify-end">
+            <AutoRefresh seconds={10} label="อัปเดตอัตโนมัติทุก 10 วินาที" />
+          </div>
+        )}
+
+        {cash && tab === "cash" && (
+          <section className="space-y-3">
+            <CashQueue
+              data={cash}
+              q={cashQ}
+              basePath="/staff"
+              keep={{ ...keep, tab: "cash" }}
+              qKey="cq"
+              pageKey="cp"
+              maxH="max-h-[calc(100dvh-17rem)]"
+              canConfirm={canTakeCash}
+            />
+          </section>
         )}
 
         {slips && tab === "slips" && (

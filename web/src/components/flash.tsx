@@ -41,12 +41,14 @@ export function Flash() {
   const { print, busy } = usePrintReceipt();
   const msg = params.get("flash");
   const receipt = params.get("receipt");
+  const change = params.get("change");
   if (!msg && !receipt) return null;
 
   const close = () => {
     const p = new URLSearchParams(params.toString());
     p.delete("flash");
     p.delete("receipt");
+    p.delete("change");
     const s = p.toString();
     router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
   };
@@ -68,6 +70,15 @@ export function Flash() {
       <span className="text-lg leading-none">✓</span>
       <span className="min-w-0 flex-1 font-semibold">
         อนุมัติแล้ว ออกใบเสร็จให้ <span className="tnum">{receipt}</span>
+        {change && Number(change) > 0 && (
+          <span className="mt-1 block text-base font-bold text-amber-800">
+            เงินทอน{" "}
+            <span className="tnum">
+              {Number(change).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>{" "}
+            บาท
+          </span>
+        )}
       </span>
       <button type="button" onClick={() => print(receipt!)} disabled={busy} className="btn-ok btn-sm" autoFocus>
         {busy ? "กำลังเตรียม..." : "🖨 พิมพ์ใบเสร็จ"}

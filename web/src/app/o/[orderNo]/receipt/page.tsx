@@ -35,6 +35,8 @@ export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/re
           level_name: o.level_name,
           pickup_date: o.pickup_date,
           payment_method: o.payment_method,
+          cash_received: o.cash_received,
+          cash_change: o.cash_change,
         }}
         items={items}
         r={r}

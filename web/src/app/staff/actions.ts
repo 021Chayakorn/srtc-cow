@@ -78,12 +78,22 @@ export const rejectSlipAction = guard(async function rejectSlipAction(form: Form
 export const confirmCashAction = guard(async function confirmCashAction(form: FormData) {
   const me = await requireStaff(["ADMIN", "FINANCE"]);
   const orderId = Number(form.get("orderId"));
+  // เงินที่รับมาจากผู้ชำระ (ไม่กรอกก็ได้ = รับพอดี ไม่มีทอน)
+  const receivedRaw = String(form.get("received") ?? "").replace(/,/g, "").trim();
+  const received = receivedRaw ? Number(receivedRaw) : null;
+  if (received !== null && (!Number.isFinite(received) || received < 0))
+    throw new Error("จำนวนเงินที่รับมาไม่ถูกต้อง");
+
   const cash = await tx(async (c) => {
     const { rows: o } = await c.query(
       `SELECT id, order_no, total_amount, status::text FROM "order" WHERE id=$1 FOR UPDATE`,
       [orderId],
     );
     if (!o.length || !["PENDING_PAYMENT", "SLIP_REVIEW"].includes(o[0].status)) return null;
+
+    const due = Number(o[0].total_amount);
+    if (received !== null && received < due)
+      throw new Error(`เงินที่รับมา ${received.toFixed(2)} บาท น้อยกว่ายอดที่ต้องชำระ ${due.toFixed(2)} บาท`);
 
     const { rows: cs } = await c.query(
       `INSERT INTO cash_session (staff_id, status)
@@ -97,9 +107,9 @@ export const confirmCashAction = guard(async function confirmCashAction(form: Fo
 
     await c.query(`UPDATE payment SET status='VOID' WHERE order_id=$1 AND status='PENDING'`, [orderId]);
     const { rows: pay } = await c.query(
-      `INSERT INTO payment (order_id, method, status, amount, cash_session_id, received_by, received_at)
-       VALUES ($1,'CASH','APPROVED',$2,$3,$4, now()) RETURNING id`,
-      [orderId, o[0].total_amount, sessionId, me.staffId],
+      `INSERT INTO payment (order_id, method, status, amount, cash_session_id, received_by, received_at, cash_received)
+       VALUES ($1,'CASH','APPROVED',$2,$3,$4, now(), $5) RETURNING id, cash_received, cash_change`,
+      [orderId, o[0].total_amount, sessionId, me.staffId, received],
     );
     await c.query(`UPDATE cash_session SET expected_total = expected_total + $2 WHERE id=$1`, [
       sessionId,
@@ -108,12 +118,29 @@ export const confirmCashAction = guard(async function confirmCashAction(form: Fo
     await c.query(`UPDATE "order" SET status='PAID', paid_at=now(), payment_choice='CASH', updated_at=now() WHERE id=$1`, [
       orderId,
     ]);
-    return { receiptNo: await issueReceipt(c, orderId, pay[0].id, me.staffId), orderNo: o[0].order_no as string };
+    return {
+      receiptNo: await issueReceipt(c, orderId, pay[0].id, me.staffId),
+      orderNo: o[0].order_no as string,
+      received: pay[0].cash_received as string | null,
+      change: pay[0].cash_change as string | null,
+    };
   });
-  await audit("CASH_CONFIRM", { staffId: me.staffId, entity: "order", entityId: orderId, data: { receiptNo: cash?.receiptNo } });
+  await audit("CASH_CONFIRM", {
+    staffId: me.staffId,
+    entity: "order",
+    entityId: orderId,
+    data: { receiptNo: cash?.receiptNo, received: cash?.received, change: cash?.change },
+  });
   revalidatePath("/admin/orders");
   revalidatePath("/admin/cash");
-  if (cash) redirect(await backWith({ receipt: cash.orderNo }));
+  if (cash)
+    redirect(
+      await backWith(
+        Number(cash.change ?? 0) > 0
+          ? { receipt: cash.orderNo, change: String(cash.change) }
+          : { receipt: cash.orderNo },
+      ),
+    );
 });
 
 /** จ่ายของ (สแกน QR แล้วกดรับของ) */

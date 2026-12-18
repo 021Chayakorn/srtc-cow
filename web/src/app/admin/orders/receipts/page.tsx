@@ -61,6 +61,8 @@ export default async function PrintDepartmentReceipts({ searchParams }: PageProp
                 level_name: r.level_name,
                 pickup_date: r.pickup_date,
                 payment_method: r.payment_method,
+                cash_received: r.cash_received,
+                cash_change: r.cash_change,
               }}
               items={r.items}
               r={{ receipt_no: r.receipt_no, issued_at: r.issued_at, amount: r.amount }}

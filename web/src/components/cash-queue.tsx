@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { baht, thaiDateTime } from "@/lib/db";
-import { confirmCashAction } from "@/app/staff/actions";
 import { levelShort } from "@/lib/level";
-import { IconCheck, IconAlert } from "./icons";
+import { IconAlert } from "./icons";
+import { CashTake } from "./cash-take";
 import { InstantSearch } from "./instant-search";
 import { Alert } from "./ui";
 import { Pager } from "./pager";
@@ -11,7 +11,7 @@ import type { CashRow } from "@/lib/staff-data";
 export type CashQueueData = { rows: CashRow[]; total: number; page: number; pages: number; pageSize: number };
 
 /** รายการรอรับเงินสด 1 แถว — หน้าตาเดียวกับแถวตรวจสลิป แต่ไม่มีรูปสลิป */
-function CashCard({ c }: { c: CashRow }) {
+function CashCard({ c, canConfirm = true }: { c: CashRow; canConfirm?: boolean }) {
   const late = c.expires_at ? new Date(c.expires_at).getTime() < Date.now() : false;
   return (
     <article className={`group/row px-2.5 py-2 ${late ? "bg-amber-50/70" : ""}`}>
@@ -44,15 +44,11 @@ function CashCard({ c }: { c: CashRow }) {
 
         <div className="tnum ml-auto shrink-0 text-right text-base font-bold text-blue-900">{baht(c.amount)} ฿</div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <form action={confirmCashAction}>
-            <input type="hidden" name="orderId" value={c.order_id} />
-            <button className="btn-ok btn-sm px-3" title="รับเงินสดและออกใบเสร็จ">
-              <IconCheck size={16} />
-              <span>รับเงินสด</span>
-            </button>
-          </form>
-        </div>
+        {canConfirm && (
+          <div className="shrink-0">
+            <CashTake orderId={c.order_id} due={Number(c.amount)} />
+          </div>
+        )}
       </div>
     </article>
   );
@@ -67,6 +63,7 @@ export function CashQueue({
   qKey = "q",
   pageKey = "page",
   maxH = "max-h-[60vh]",
+  canConfirm = true,
 }: {
   data: CashQueueData;
   q: string | null;
@@ -75,6 +72,8 @@ export function CashQueue({
   qKey?: string;
   pageKey?: string;
   maxH?: string;
+  /** ปุ่ม "รับเงินสด" แสดงเฉพาะแอดมิน/การเงิน */
+  canConfirm?: boolean;
 }) {
   const href = (page: number) => {
     const p = new URLSearchParams(keep);
@@ -103,7 +102,7 @@ export function CashQueue({
           <Pager page={data.page} pages={data.pages} total={data.total} pageSize={data.pageSize} href={href} unit="ราย" />
           <div className={`table-shell divide-y divide-slate-100 overflow-y-auto pb-1 [scrollbar-gutter:stable] ${maxH}`}>
             {data.rows.map((c) => (
-              <CashCard key={c.order_id} c={c} />
+              <CashCard key={c.order_id} c={c} canConfirm={canConfirm} />
             ))}
           </div>
           {data.pages > 1 && (

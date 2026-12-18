@@ -6,7 +6,7 @@ import { query, baht, thaiDateTime } from "@/lib/db";
 import { StatusBadge, Alert } from "@/components/ui";
 import { SlipPreview } from "@/components/slip-preview";
 import { IconArrowLeft, IconCheck, IconReceipt } from "@/components/icons";
-import { confirmCashAction } from "@/app/staff/actions";
+import { CashTake } from "@/components/cash-take";
 import { adminCancelOrderAction, extendOrderAction } from "../../actions";
 
 export default async function AdminOrderDetail({ params }: PageProps<"/admin/orders/[orderNo]">) {
@@ -23,9 +23,10 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
   const payments = await query<{
     id: number; method: string; status: string; amount: string; created_at: string;
     slip_file_id: string | null; staff_name: string | null; reject_reason: string | null;
+    cash_received: string | null; cash_change: string | null;
   }>(
     `SELECT p.id, p.method::text, p.status::text, p.amount, p.created_at, p.slip_file_id::text,
-            s.full_name AS staff_name, p.reject_reason
+            s.full_name AS staff_name, p.reject_reason, p.cash_received, p.cash_change
        FROM payment p LEFT JOIN staff_user s ON s.id = COALESCE(p.reviewed_by, p.received_by)
       WHERE p.order_id=$1 ORDER BY p.created_at`,
     [o.id],
@@ -94,13 +95,12 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
             <h2 className="text-base font-bold text-slate-900">การดำเนินการ</h2>
 
             {["PENDING_PAYMENT", "SLIP_REVIEW"].includes(o.status) && (
-              <form action={confirmCashAction}>
-                <input type="hidden" name="orderId" value={o.id} />
-                <button className="btn-ok w-full">
-                  <IconCheck size={18} />
-                  <span>ยืนยันรับเงินสด {baht(o.total_amount)} ฿</span>
-                </button>
-              </form>
+              <div className="rounded-lg border border-green-200 bg-green-50 p-2">
+                <div className="mb-1 text-xs font-semibold text-green-900">
+                  รับเงินสด {baht(o.total_amount)} ฿ — กรอกเงินที่รับมาเพื่อบันทึกเงินทอน
+                </div>
+                <CashTake orderId={o.id} due={Number(o.total_amount)} />
+              </div>
             )}
 
 
@@ -138,6 +138,14 @@ export default async function AdminOrderDetail({ params }: PageProps<"/admin/ord
                 <div className="mt-0.5 text-xs text-slate-600">
                   {p.status} · {thaiDateTime(p.created_at)} {p.staff_name ? `· โดย ${p.staff_name}` : ""}
                 </div>
+                {p.cash_received && (
+                  <div className="tnum mt-0.5 text-xs text-slate-700">
+                    รับเงินมา {baht(p.cash_received)} ฿ · เงินทอน{" "}
+                    <b className={Number(p.cash_change ?? 0) > 0 ? "text-amber-700" : "text-slate-600"}>
+                      {baht(p.cash_change ?? 0)} ฿
+                    </b>
+                  </div>
+                )}
                 {p.reject_reason && <div className="mt-1 text-xs font-semibold text-red-700">เหตุผล: {p.reject_reason}</div>}
                 {p.slip_file_id && (
                   <SlipPreview

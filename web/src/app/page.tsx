@@ -4,10 +4,16 @@ import { redirect } from "next/navigation";
 import { getApplicant } from "@/lib/auth";
 import { BrandMark } from "@/components/ui";
 import LoginForm from "./login-form";
+import { one } from "@/lib/db";
 
 export default async function Home() {
   const me = await getApplicant();
   if (me) redirect("/shop");
+
+  const ns = await one<{ value: { enabled?: boolean } }>(
+    `SELECT value FROM app_setting WHERE key = 'name_search'`,
+  );
+  const nameSearchEnabled = ns?.value?.enabled === true;
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-6rem)] max-w-md flex-col justify-center px-4 py-8 sm:px-6">
@@ -26,7 +32,7 @@ export default async function Home() {
       </div>
 
       <div className="card p-3 sm:p-6">
-        <LoginForm />
+        <LoginForm nameSearch={nameSearchEnabled} />
       </div>
 
       <p className="mt-4 text-center text-sm text-red-600 underline underline-offset-4">

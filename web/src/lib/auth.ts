@@ -1,7 +1,22 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { randomBytes, createHash } from "node:crypto";
-import { one, query } from "./db";
+import { one, pool, query } from "./db";
+
+/** บัญชีและเซสชันของเจ้าหน้าที่เก็บในฐานข้อมูลจริงเสมอ สลับโหมดแล้วไม่หลุดล็อกอิน */
+async function liveQuery<T extends import("pg").QueryResultRow = import("pg").QueryResultRow>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const r = await pool.query<T>(text, params);
+  return r.rows;
+}
+async function liveOne<T extends import("pg").QueryResultRow = import("pg").QueryResultRow>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T | null> {
+  return (await liveQuery<T>(text, params))[0] ?? null;
+}
 
 export type StaffRole = "ADMIN" | "TEACHER" | "FINANCE" | "ISSUER";
 
@@ -36,7 +51,7 @@ async function checkLoginLockout(kind: "staff" | "applicant", key: string) {
   const maxFail = cfg?.value?.max_fail ?? 5;
   const lockMinutes = cfg?.value?.lock_minutes ?? 15;
   const col = kind === "staff" ? "username" : "applicant_code";
-  const failRow = await one<{ cnt: number }>(
+  const failRow = await (kind === "staff" ? liveOne : one)<{ cnt: number }>(
     `SELECT count(*)::int AS cnt FROM login_attempt
       WHERE ${col} = $1 AND NOT success AND created_at > now() - ($2 || ' minutes')::interval`,
     [key, lockMinutes],
@@ -58,13 +73,13 @@ async function clientInfo() {
 export async function staffLogin(username: string, password: string) {
   const u = username.trim();
   await checkLoginLockout("staff", u);
-  const row = await one<{ id: number; username: string; full_name: string }>(
+  const row = await liveOne<{ id: number; username: string; full_name: string }>(
     `SELECT id, username, full_name FROM staff_user
       WHERE username = $1 AND is_active AND password_hash = crypt($2, password_hash)`,
     [u, password],
   );
   const { ip, ua } = await clientInfo();
-  await query(`INSERT INTO login_attempt (username, ip, success) VALUES ($1,$2,$3)`, [
+  await liveQuery(`INSERT INTO login_attempt (username, ip, success) VALUES ($1,$2,$3)`, [
     u,
     ip,
     !!row,
@@ -72,12 +87,12 @@ export async function staffLogin(username: string, password: string) {
   if (!row) return null;
 
   const token = randomBytes(32).toString("hex");
-  await query(
+  await liveQuery(
     `INSERT INTO auth_session (actor, staff_id, token_hash, ip, user_agent, expires_at)
      VALUES ('STAFF', $1, $2, $3, $4, now() + interval '12 hours')`,
     [row.id, hash(token), ip, ua],
   );
-  await query(`UPDATE staff_user SET last_login_at = now() WHERE id = $1`, [row.id]);
+  await liveQuery(`UPDATE staff_user SET last_login_at = now() WHERE id = $1`, [row.id]);
   const jar = await cookies();
   jar.set(STAFF_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: SECURE_COOKIE, path: "/", maxAge: DAY });
   return row;
@@ -87,7 +102,7 @@ export async function getStaff(): Promise<StaffSession | null> {
   const jar = await cookies();
   const token = jar.get(STAFF_COOKIE)?.value;
   if (!token) return null;
-  const row = await one<{ id: number; username: string; full_name: string; roles: StaffRole[] }>(
+  const row = await liveOne<{ id: number; username: string; full_name: string; roles: StaffRole[] }>(
     `SELECT s.id, s.username, s.full_name,
             COALESCE(array_agg(r.role::text) FILTER (WHERE r.role IS NOT NULL), '{}')::text[] AS roles
        FROM auth_session a
@@ -113,7 +128,7 @@ export const isAdmin = (s: StaffSession | null) => !!s?.roles.includes("ADMIN");
 export async function staffLogout() {
   const jar = await cookies();
   const token = jar.get(STAFF_COOKIE)?.value;
-  if (token) await query(`UPDATE auth_session SET revoked_at = now() WHERE token_hash = $1`, [hash(token)]);
+  if (token) await liveQuery(`UPDATE auth_session SET revoked_at = now() WHERE token_hash = $1`, [hash(token)]);
   jar.delete(STAFF_COOKIE);
 }
 

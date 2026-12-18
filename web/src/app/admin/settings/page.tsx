@@ -3,7 +3,10 @@ import { IconAlert } from "@/components/icons";
 import {
   saveYearAction, savePromptPayAction, saveSlipSettingAction,
   saveNotifySettingAction, saveLoginSettingAction, saveOrderingSettingAction, saveSettingAction,
+  setModeAction, rebuildTestDbAction, clearTestDataAction, saveNameSearchAction,
 } from "../actions";
+import { isTestMode } from "@/lib/db";
+import { testDbStatus, TEST_DB_NAME, LIVE_DB_NAME } from "@/lib/test-db";
 
 type PromptPay = { type?: string; target?: string; name?: string };
 type Slip = { max_size_mb?: number; accept?: string[] };
@@ -43,6 +46,9 @@ export default async function AdminSettings() {
     pickup_date: string | Date | null; order_open_at: string | Date | null; order_close_at: string | Date | null;
   }>(`SELECT id, year_be, label, hold_minutes, pickup_date, order_open_at, order_close_at FROM academic_year WHERE is_active`);
 
+  const test = await isTestMode();
+  const testDb = await testDbStatus();
+  const nameSearch = await setting<{ enabled?: boolean }>("name_search");
   const pp = await setting<PromptPay>("promptpay");
   const slip = await setting<Slip>("slip");
   const notify = await setting<Notify>("notify");
@@ -56,6 +62,73 @@ export default async function AdminSettings() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">ตั้งค่าระบบ</h1>
+
+      <section className={`rounded-2xl border-2 p-5 ${test ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white"}`}>
+        <h2 className="text-lg font-bold text-blue-900">โหมดการใช้งาน</h2>
+        <p className="mb-3 text-sm text-slate-600">
+          โหมดทดสอบจะสลับไปใช้ <b>ฐานข้อมูลคนละตัว</b> (<span className="tnum">{TEST_DB_NAME}</span>)
+          กดใช้งานได้เหมือนจริงทุกอย่าง แต่ไม่แตะข้อมูลจริงใน <span className="tnum">{LIVE_DB_NAME}</span> เลย
+        </p>
+
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <span className={`badge px-3 py-1.5 text-base ${test ? "bg-amber-200 text-amber-900" : "bg-green-100 text-green-800"}`}>
+            ตอนนี้: {test ? "โหมดทดสอบ" : "ใช้งานจริง"}
+          </span>
+          <form action={setModeAction}>
+            <input type="hidden" name="mode" value={test ? "live" : "test"} />
+            <button className={test ? "btn-ok btn-sm" : "btn-ghost btn-sm"}>
+              {test ? "กลับไปใช้งานจริง" : "สลับไปโหมดทดสอบ"}
+            </button>
+          </form>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="text-base font-semibold text-slate-800">ฐานข้อมูลทดสอบ</div>
+          {testDb.exists ? (
+            <p className="text-sm text-slate-600">
+              พร้อมใช้งาน · รายชื่อ {(testDb.applicants ?? 0).toLocaleString("th-TH")} คน ·
+              ใบสั่งจองที่ทดลองไว้ {(testDb.orders ?? 0).toLocaleString("th-TH")} ใบ
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-amber-800">
+              ยังไม่ได้สร้าง — ต้องสร้างก่อนจึงจะสลับไปโหมดทดสอบได้
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <form action={rebuildTestDbAction}>
+              <button className="btn-primary btn-sm">
+                {testDb.exists ? "รีเซ็ตฐานข้อมูลทดสอบจากข้อมูลจริง" : "สร้างฐานข้อมูลทดสอบ"}
+              </button>
+            </form>
+            {testDb.exists && (
+              <form action={clearTestDataAction}>
+                <button className="btn-ghost btn-sm">ล้างเฉพาะรายการที่ทดลองไว้</button>
+              </form>
+            )}
+          </div>
+          <p className="pt-2 text-xs text-slate-500">
+            คัดลอกรายชื่อนักเรียน สินค้า และใบสั่งจองรายแผนกจากของจริงมาให้ครบ แล้วล้างใบสั่งจอง/การชำระเงินออก
+            เพื่อเริ่มทดสอบจากศูนย์ (อ่านข้อมูลจริงอย่างเดียว ไม่แก้ไข)
+          </p>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-bold text-blue-900">ช่องค้นหาชื่อในหน้าแรก</h2>
+        <p className="mb-3 text-sm text-slate-600">
+          เปิดไว้ = ผู้ปกครองพิมพ์ชื่อหรือนามสกุลเพื่อหารหัสผู้สมัครของตัวเองได้ ·
+          ปิดไว้ = ต้องกรอกรหัส 11 หลักเองเท่านั้น
+        </p>
+        <form action={saveNameSearchAction} className="flex flex-wrap items-center gap-3">
+          <span className={`badge px-3 py-1.5 text-base ${nameSearch.value.enabled ? "bg-green-100 text-green-800" : "bg-slate-200 text-slate-700"}`}>
+            ตอนนี้: {nameSearch.value.enabled ? "เปิดใช้งาน" : "ปิดอยู่"}
+          </span>
+          <input type="hidden" name="enabled" value={nameSearch.value.enabled ? "" : "on"} />
+          <button className={nameSearch.value.enabled ? "btn-ghost btn-sm" : "btn-ok btn-sm"}>
+            {nameSearch.value.enabled ? "ปิดช่องค้นหาชื่อ" : "เปิดช่องค้นหาชื่อ"}
+          </button>
+        </form>
+      </section>
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
       <Card

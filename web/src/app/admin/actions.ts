@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff, audit } from "@/lib/auth";
 import { query, one, tx } from "@/lib/db";
+import { clearTestActivity, rebuildTestDb, setMode, testDbStatus } from "@/lib/test-db";
 
 const s = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -404,6 +405,54 @@ export const saveOrderingSettingAction = guard(async function saveOrderingSettin
   });
   revalidatePath("/admin/settings");
   revalidatePath("/shop");
+});
+
+/** เปิด/ปิดช่องค้นหาชื่อตัวเองในหน้าแรกของนักเรียน */
+export const saveNameSearchAction = guard(async function saveNameSearchAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const enabled = b(form, "enabled");
+  await query(
+    `INSERT INTO app_setting (key,value,updated_at) VALUES ('name_search', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+    [JSON.stringify({ enabled })],
+  );
+  await audit("SETTING_NAME_SEARCH", { staffId: me.staffId, entity: "app_setting", entityId: "name_search", data: { enabled } });
+  revalidatePath("/admin/settings");
+  revalidatePath("/");
+});
+
+/* ---------------------------------------------------- โหมดใช้งานจริง / ทดสอบ */
+
+/** สลับโหมด — โหมดทดสอบจะสลับไปใช้ฐานข้อมูลคนละตัว ข้อมูลจริงไม่ถูกแตะ */
+export const setModeAction = guard(async function setModeAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const test = String(form.get("mode")) === "test";
+
+  if (test) {
+    const st = await testDbStatus();
+    if (!st.exists)
+      throw new Error("ยังไม่มีฐานข้อมูลทดสอบ กรุณากดปุ่ม “สร้างฐานข้อมูลทดสอบ” ก่อน");
+  }
+  await setMode(test);
+  await audit("MODE_SWITCH", { staffId: me.staffId, entity: "app_setting", entityId: "mode", data: { test } });
+  revalidatePath("/", "layout");
+});
+
+/** สร้าง/รีเซ็ตฐานข้อมูลทดสอบจากข้อมูลจริง (อ่านของจริงอย่างเดียว) */
+export const rebuildTestDbAction = guard(async function rebuildTestDbAction() {
+  const me = await requireStaff(["ADMIN"]);
+  const name = await rebuildTestDb();
+  await audit("TEST_DB_REBUILD", { staffId: me.staffId, entity: "database", entityId: name });
+  revalidatePath("/admin/settings");
+});
+
+/** ล้างรายการที่ทดลองทำไว้ (อยู่ในฐานข้อมูลทดสอบเท่านั้น) */
+export const clearTestDataAction = guard(async function clearTestDataAction() {
+  const me = await requireStaff(["ADMIN"]);
+  await clearTestActivity();
+  await audit("TEST_DB_CLEAR", { staffId: me.staffId, entity: "database", entityId: "test" });
+  revalidatePath("/admin/settings");
+  revalidatePath("/", "layout");
 });
 
 export const saveYearAction = guard(async function saveYearAction(form: FormData) {

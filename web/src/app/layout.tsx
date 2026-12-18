@@ -3,6 +3,7 @@ import { Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { Suspense } from "react";
 import { Credit } from "@/components/ui";
+import { TestModeBanner } from "@/components/test-mode-banner";
 import { Flash } from "@/components/flash";
 import { THEME_INIT, ThemeSync } from "@/components/theme-toggle";
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <Flash />
         </Suspense>
+        <TestModeBanner />
         <div className="flex-1">{children}</div>
         <Credit />
       </body>

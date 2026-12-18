@@ -407,6 +407,20 @@ export const saveOrderingSettingAction = guard(async function saveOrderingSettin
   revalidatePath("/shop");
 });
 
+/** เปิด/ปิดการชำระด้วยการโอน (ปิดแล้วเหลือจ่ายเงินสดอย่างเดียว) */
+export const saveTransferAction = guard(async function saveTransferAction(form: FormData) {
+  const me = await requireStaff(["ADMIN"]);
+  const enabled = b(form, "enabled");
+  await query(
+    `INSERT INTO app_setting (key,value,updated_at) VALUES ('transfer', $1::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+    [JSON.stringify({ enabled })],
+  );
+  await audit("SETTING_TRANSFER", { staffId: me.staffId, entity: "app_setting", entityId: "transfer", data: { enabled } });
+  revalidatePath("/admin/settings");
+  revalidatePath("/", "layout");
+});
+
 /** เปิด/ปิดช่องค้นหาชื่อตัวเองในหน้าแรกของนักเรียน */
 export const saveNameSearchAction = guard(async function saveNameSearchAction(form: FormData) {
   const me = await requireStaff(["ADMIN"]);

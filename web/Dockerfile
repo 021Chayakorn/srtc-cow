@@ -31,7 +31,11 @@ RUN mkdir -p /app/uploads && chown -R 1001:1001 /app/uploads
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# เซิร์ฟเวอร์ WebSocket สำหรับหน้า dev (สถานะระบบเรียลไทม์)
+COPY --from=builder --chown=nextjs:nodejs /app/ws-server.mjs ./ws-server.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/ws ./node_modules/ws
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/pg ./node_modules/pg
 
 USER nextjs
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["sh", "-c", "node ws-server.mjs & exec node server.js"]

@@ -42,6 +42,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/settings", label: "ตั้งค่า", icon: "settings" },
         { href: "/admin/data", label: "รีเซ็ต / นำเข้ารายชื่อ", icon: "refresh" },
         { href: "/admin/backup", label: "สำรอง / กู้คืน", icon: "database" },
+        { href: "/admin/dev", label: "dev · สถานะระบบ", icon: "refresh" },
       ],
     },
   ];

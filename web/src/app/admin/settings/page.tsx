@@ -3,7 +3,7 @@ import { IconAlert } from "@/components/icons";
 import {
   saveYearAction, savePromptPayAction, saveSlipSettingAction,
   saveNotifySettingAction, saveLoginSettingAction, saveOrderingSettingAction, saveSettingAction,
-  setModeAction, rebuildTestDbAction, clearTestDataAction, saveNameSearchAction,
+  setModeAction, rebuildTestDbAction, clearTestDataAction, saveNameSearchAction, saveTransferAction,
 } from "../actions";
 import { isTestMode } from "@/lib/db";
 import { testDbStatus, TEST_DB_NAME, LIVE_DB_NAME } from "@/lib/test-db";
@@ -49,6 +49,8 @@ export default async function AdminSettings() {
   const test = await isTestMode();
   const testDb = await testDbStatus();
   const nameSearch = await setting<{ enabled?: boolean }>("name_search");
+  const transfer = await setting<{ enabled?: boolean }>("transfer");
+  const transferOn = transfer.value.enabled !== false;
   const pp = await setting<PromptPay>("promptpay");
   const slip = await setting<Slip>("slip");
   const notify = await setting<Notify>("notify");
@@ -126,6 +128,22 @@ export default async function AdminSettings() {
           <input type="hidden" name="enabled" value={nameSearch.value.enabled ? "" : "on"} />
           <button className={nameSearch.value.enabled ? "btn-ghost btn-sm" : "btn-ok btn-sm"}>
             {nameSearch.value.enabled ? "ปิดช่องค้นหาชื่อ" : "เปิดช่องค้นหาชื่อ"}
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-bold text-blue-900">การชำระเงินด้วยการโอน</h2>
+        <p className="mb-3 text-sm text-slate-600">
+          ปิดแล้วนักเรียนจะเลือกได้เฉพาะ “จ่ายเงินสดที่งานสหการ” · ใบที่ส่งสลิปไว้แล้วยังตรวจได้ตามปกติ
+        </p>
+        <form action={saveTransferAction} className="flex flex-wrap items-center gap-3">
+          <span className={`badge px-3 py-1.5 text-base ${transferOn ? "bg-green-100 text-green-800" : "bg-amber-200 text-amber-900"}`}>
+            ตอนนี้: {transferOn ? "เปิดรับโอนเงิน" : "ปิดรับโอนเงิน (เงินสดเท่านั้น)"}
+          </span>
+          <input type="hidden" name="enabled" value={transferOn ? "" : "on"} />
+          <button className={transferOn ? "btn-ghost btn-sm" : "btn-ok btn-sm"}>
+            {transferOn ? "ปิดการโอนเงิน" : "เปิดการโอนเงิน"}
           </button>
         </form>
       </section>

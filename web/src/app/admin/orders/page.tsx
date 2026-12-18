@@ -100,24 +100,54 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
       </div>
 
       {(status === "PARTIAL" || status === "PAID") && (
-        <section className="card space-y-2 p-4">
-          <h2 className="text-sm font-bold text-slate-900">
-            {status === "PARTIAL" ? "ของที่ยังค้างจ่าย (ใบที่จ่ายไปบางส่วนแล้ว)" : "ของที่ต้องเตรียมจ่าย (ใบที่ชำระแล้วทั้งหมด)"}
-            {dept && <span className="font-normal text-slate-500"> · {dept.name_th}</span>}
-          </h2>
+        <section className="card space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">
+              {status === "PARTIAL" ? "ของที่ยังค้างจ่าย (ใบที่จ่ายไปบางส่วนแล้ว)" : "ของที่ต้องเตรียมจ่าย (ใบที่ชำระแล้วทั้งหมด)"}
+              {dept && <span className="font-normal text-slate-500"> · {dept.name_th}</span>}
+            </h2>
+            {owed.length > 0 && (
+              <Link
+                href={`/admin/orders/prepare${qs({ page: "" })}`}
+                className="btn-ghost btn-sm"
+              >
+                พิมพ์ใบเตรียมของ
+              </Link>
+            )}
+          </div>
+
           {owed.length === 0 ? (
             <p className="text-sm text-slate-500">ไม่มีของค้างจ่าย</p>
           ) : (
-            <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-              {owed.map((x) => (
-                <li key={`${x.product_name}|${x.size_label}`} className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-sm text-amber-900">
-                  {x.product_name}
-                  {x.size_label && <b className="ml-1">{x.size_label}</b>}
-                  <b className="tnum ml-1.5">×{x.qty}</b>
-                  <span className="tnum ml-1 text-xs text-amber-700">({x.orders} คน)</span>
-                </li>
-              ))}
-            </ul>
+            <div className="max-h-72 overflow-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="table-head sticky top-0 z-10">
+                  <tr>
+                    <th className="px-3 py-2">รายการ</th>
+                    <th className="px-3 py-2">ไซซ์ / เบอร์</th>
+                    <th className="px-3 py-2 text-right">จำนวนที่ต้องเตรียม</th>
+                    <th className="px-3 py-2 text-right">จำนวนคน</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {owed.map((x) => (
+                    <tr key={`${x.product_name}|${x.size_label}`} className="table-row">
+                      <td className="px-3 py-1.5">{x.product_name}</td>
+                      <td className="px-3 py-1.5 font-semibold">{x.size_label ?? "—"}</td>
+                      <td className="tnum px-3 py-1.5 text-right font-bold text-amber-800">{x.qty}</td>
+                      <td className="tnum px-3 py-1.5 text-right text-slate-600">{x.orders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-300 font-bold">
+                    <td className="px-3 py-2" colSpan={2}>รวมทุกรายการ</td>
+                    <td className="tnum px-3 py-2 text-right">{owed.reduce((n, x) => n + x.qty, 0)}</td>
+                    <td className="px-3 py-2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           )}
         </section>
       )}

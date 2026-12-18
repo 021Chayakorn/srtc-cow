@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { applicantLogin, applicantLogout, getApplicant, audit } from "@/lib/auth";
 import { createOrder, orderByNo, orderingEnabled, updateOrderLines, type CartLine } from "@/lib/orders";
-import { query, tx } from "@/lib/db";
+import { one, query, tx } from "@/lib/db";
 import { saveUpload } from "@/lib/files";
 
 export const loginAction = guardState(async function loginAction(_prev: unknown, form: FormData) {
@@ -72,7 +72,13 @@ export const placeOrderAction = guardState(async function placeOrderAction(_prev
 export const choosePaymentAction = guard(async function choosePaymentAction(form: FormData) {
   const me = await getApplicant();
   const orderNo = String(form.get("orderNo"));
-  const method = String(form.get("method")) === "CASH" ? "CASH" : "TRANSFER";
+  let method = String(form.get("method")) === "CASH" ? "CASH" : "TRANSFER";
+  if (method === "TRANSFER") {
+    const t = await one<{ value: { enabled?: boolean } }>(
+      `SELECT value FROM app_setting WHERE key = 'transfer'`,
+    );
+    if (t?.value?.enabled === false) method = "CASH"; // ปิดรับโอนอยู่
+  }
   const o = await orderByNo(orderNo);
   if (!me || !o || o.applicant_id !== me.applicantId) return;
   await query(`UPDATE "order" SET payment_choice = $2, updated_at = now() WHERE id = $1 AND status = 'PENDING_PAYMENT'`, [

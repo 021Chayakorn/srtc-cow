@@ -44,6 +44,7 @@ services:
       TZ: Asia/Bangkok
     ports:
       - "3000:3000"
+      - "3001:3001"   # WebSocket สถานะระบบ (หน้า dev)
     depends_on:
       db:
         condition: service_healthy

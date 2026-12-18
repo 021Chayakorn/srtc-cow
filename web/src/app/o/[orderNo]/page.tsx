@@ -33,6 +33,11 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
   const items = await orderItems(o.id);
   const allOrders = await applicantOrders(me.applicantId);
   const unpaid = await activeOrderOf(me.applicantId);
+  const transferSetting = await one<{ value: { enabled?: boolean } }>(
+    `SELECT value FROM app_setting WHERE key = 'transfer'`,
+  );
+  const transferOn = transferSetting?.value?.enabled !== false; // ไม่เคยตั้งค่า = เปิดไว้
+
   const pp = await one<{ value: { target: string; name: string } }>(
     `SELECT value FROM app_setting WHERE key = 'promptpay'`,
   );
@@ -94,6 +99,7 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
                   <span className="tnum text-lg font-bold text-blue-900">{baht(o.total_amount)} บาท</span>
                 </div>
 
+                {transferOn && (
                 <form action={choosePaymentAction}>
                   <input type="hidden" name="orderNo" value={o.order_no} />
                   <input type="hidden" name="method" value="TRANSFER" />
@@ -106,6 +112,13 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
                     <IconChevronRight size={22} />
                   </button>
                 </form>
+                )}
+
+                {!transferOn && (
+                  <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                    ขณะนี้ปิดรับชำระด้วยการโอน กรุณาชำระเป็นเงินสดที่งานสหการ โรงอาหาร
+                  </p>
+                )}
 
                 <form action={choosePaymentAction}>
                   <input type="hidden" name="orderNo" value={o.order_no} />
@@ -140,11 +153,13 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
                   </div>
                 </div>
 
-                <form action={choosePaymentAction}>
-                  <input type="hidden" name="orderNo" value={o.order_no} />
-                  <input type="hidden" name="method" value="TRANSFER" />
-                  <button className="btn-ghost w-full">เปลี่ยนเป็นโอนเงินแทน</button>
-                </form>
+                {transferOn && (
+                  <form action={choosePaymentAction}>
+                    <input type="hidden" name="orderNo" value={o.order_no} />
+                    <input type="hidden" name="method" value="TRANSFER" />
+                    <button className="btn-ghost w-full">เปลี่ยนเป็นโอนเงินแทน</button>
+                  </form>
+                )}
               </section>
             )}
 

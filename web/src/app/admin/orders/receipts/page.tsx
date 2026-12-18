@@ -65,7 +65,7 @@ export default async function PrintDepartmentReceipts({ searchParams }: PageProp
                 cash_change: r.cash_change,
               }}
               items={r.items}
-              r={{ receipt_no: r.receipt_no, issued_at: r.issued_at, amount: r.amount }}
+              r={{ receipt_no: r.receipt_no, issued_at: r.issued_at, amount: r.amount, issued_by_name: r.issued_by_name }}
               pageBreak={idx < list.length - 1}
               emitFitStyle={false}
             />

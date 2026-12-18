@@ -18,8 +18,13 @@ export default async function ReceiptPage({ params }: PageProps<"/o/[orderNo]/re
   if (!o.receipt_no) redirect(`/o/${orderNo}`);
 
   const items = await orderItems(o.id);
-  const r = await one<{ issued_at: string; receipt_no: string; amount: string }>(
-    `SELECT issued_at, receipt_no, amount FROM receipt WHERE order_id = $1 AND void_at IS NULL`,
+  const r = await one<{
+    issued_at: string; receipt_no: string; amount: string; issued_by_name: string | null;
+  }>(
+    `SELECT r.issued_at, r.receipt_no, r.amount, s.full_name AS issued_by_name
+       FROM receipt r
+       LEFT JOIN staff_user s ON s.id = r.issued_by
+      WHERE r.order_id = $1 AND r.void_at IS NULL`,
     [o.id],
   );
 

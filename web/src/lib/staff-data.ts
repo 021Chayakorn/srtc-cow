@@ -372,13 +372,14 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
     receipt_no: string;
     issued_at: string;
     amount: string;
+    issued_by_name: string | null;
   }>(
     `SELECT o.id AS order_id, o.order_no, o.total_amount,
             a.full_name, a.applicant_code,
             d.code AS dept_code, d.name_th AS dept_name, l.name_th AS level_name,
             ay.pickup_date, pay.method::text AS payment_method,
             pay.cash_received, pay.cash_change,
-            r.receipt_no, r.issued_at, r.amount
+            r.receipt_no, r.issued_at, r.amount, iss.full_name AS issued_by_name
        FROM receipt r
        JOIN "order" o ON o.id = r.order_id
        JOIN applicant a ON a.id = o.applicant_id
@@ -388,6 +389,7 @@ export async function receiptsForPrint(departmentId: number | null, q: string | 
        LEFT JOIN LATERAL (
          SELECT method, cash_received, cash_change FROM payment WHERE order_id = o.id AND status = 'APPROVED' LIMIT 1
        ) pay ON true
+       LEFT JOIN staff_user iss ON iss.id = r.issued_by
       WHERE r.void_at IS NULL
         AND ($1::int IS NULL OR a.department_id = $1)
         AND ($2::text IS NULL OR a.full_name ILIKE '%'||$2||'%' OR a.applicant_code LIKE $2||'%'

@@ -28,6 +28,8 @@ export type ReceiptInfo = {
   receipt_no: string;
   issued_at: string | Date;
   amount: string;
+  /** ชื่อเจ้าหน้าที่ที่ออกใบเสร็จ — ใช้พิมพ์ในช่องลงชื่อ */
+  issued_by_name?: string | null;
 };
 
 export type ReceiptLine = {
@@ -126,20 +128,11 @@ export function ReceiptSheet({
         </tfoot>
       </table>
 
-      {o.pickup_date && (
-        <p className="mt-5 text-center text-sm sm:text-base">
-          วันนัดรับของ:{" "}
-          <b>{new Date(o.pickup_date).toLocaleDateString("th-TH", { dateStyle: "long" })}</b>
-          <br />
-          <span className="text-slate-500">กรุณานำใบเสร็จนี้มาแสดงในวันรับของ</span>
-        </p>
-      )}
-
       <div className="mt-10 flex justify-center text-sm sm:text-base">
-        <div className="space-y-2 text-center leading-relaxed">
+        <div className="space-y-1 text-center leading-relaxed">
           <div>ลงชื่อ ...........................................</div>
-          <div className="pl-10">(...........................................)</div>
-          <div>ตำแหน่ง ...........................................</div>
+          <div>({r?.issued_by_name ?? "เจ้าหน้าที่งานสหการ"})</div>
+          <div>ตำแหน่ง เจ้าหน้าที่สหการ</div>
         </div>
       </div>
     </div>

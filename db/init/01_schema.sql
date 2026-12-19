@@ -624,3 +624,17 @@ CREATE TRIGGER applicant_name_parts
 CREATE INDEX IF NOT EXISTS applicant_first_name_prefix_idx ON applicant (first_name text_pattern_ops);
 CREATE INDEX IF NOT EXISTS applicant_last_name_prefix_idx  ON applicant (last_name  text_pattern_ops);
 CREATE INDEX IF NOT EXISTS applicant_code_prefix_idx       ON applicant (applicant_code text_pattern_ops);
+
+-- ---------------------------------------------------------------------
+-- 12) นับคนที่เปิดเว็บอยู่ตอนนี้ (ใช้ร่วมกันทุก replica)
+-- ---------------------------------------------------------------------
+CREATE TABLE presence (
+  id         uuid PRIMARY KEY,
+  replica    text        NOT NULL,
+  role       text        NOT NULL DEFAULT 'guest',
+  path       text        NOT NULL DEFAULT '/',
+  visible    boolean     NOT NULL DEFAULT true,
+  last_move  timestamptz NOT NULL DEFAULT now(),
+  last_seen  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX presence_last_seen_idx ON presence (last_seen);

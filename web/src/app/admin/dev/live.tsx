@@ -62,7 +62,7 @@ export default function DevLive() {
     const connect = () => {
       if (stop) return;
       setState("connecting");
-      const s = new WebSocket(wsUrl({ role: "staff", dev: "1", path: "/admin/dev" }));
+      const s = new WebSocket(wsUrl({ role: "staff", dev: "1", monitor: "1", path: "/admin/dev" }));
       ws.current = s;
       s.onopen = () => setState("open");
       s.onmessage = (e) => {

@@ -1,5 +1,6 @@
 // เซิร์ฟเวอร์ WebSocket สำหรับหน้า dev — ส่งสถานะระบบแบบเรียลไทม์
 import { WebSocketServer } from "ws";
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 
 const PORT = Number(process.env.WS_PORT ?? 3001);
@@ -17,35 +18,59 @@ const started = Date.now();
  * - idle    = เปิดหน้าไว้แต่ไม่มีการเคลื่อนไหวเกิน 60 วินาที
  * - hidden  = สลับแท็บไปทำอย่างอื่น แต่ยังไม่ปิดหน้า
  */
-const ACTIVE_MS = 60_000;
-const peers = new Map(); // socket -> { role, path, since, lastMove, visible, dev }
+const REPLICA = process.env.HOSTNAME ?? `web-${process.pid}`;
+const peers = new Map(); // socket -> { id, role, path, visible, dev }
 
-function presence() {
-  const now = Date.now();
-  const byRole = { applicant: 0, staff: 0, guest: 0 };
-  const byPage = new Map();
-  let active = 0, idle = 0, hidden = 0, devViewers = 0;
+const sql = (text, params = []) => pool.query(text, params).catch(() => ({ rows: [] }));
 
-  for (const p of peers.values()) {
-    byRole[p.role] = (byRole[p.role] ?? 0) + 1;
-    byPage.set(p.path, (byPage.get(p.path) ?? 0) + 1);
-    if (!p.visible) hidden += 1;
-    else if (now - p.lastMove <= ACTIVE_MS) active += 1;
-    else idle += 1;
-    if (p.dev) devViewers += 1;
-  }
+async function addPeer(p) {
+  await sql(
+    `INSERT INTO presence (id, replica, role, path, visible) VALUES ($1,$2,$3,$4,true)
+     ON CONFLICT (id) DO NOTHING`,
+    [p.id, REPLICA, p.role, p.path],
+  );
+}
+async function touchPeer(p, opts = {}) {
+  await sql(
+    `UPDATE presence
+        SET last_seen = now(),
+            last_move = CASE WHEN $2 THEN now() ELSE last_move END,
+            path = $3, visible = $4
+      WHERE id = $1`,
+    [p.id, !!opts.moved, p.path, p.visible],
+  );
+}
+async function dropPeer(p) {
+  await sql(`DELETE FROM presence WHERE id = $1`, [p.id]);
+}
 
+/** นับรวมทุก replica จากฐานข้อมูล — ตัดคนที่หายไปเกิน 60 วินาทีออก */
+async function presence() {
+  await sql(`DELETE FROM presence WHERE last_seen < now() - interval '60 seconds'`);
+  const { rows } = await sql(
+    `SELECT count(*)::int AS online,
+            count(*) FILTER (WHERE visible AND last_move > now() - interval '60 seconds')::int AS active,
+            count(*) FILTER (WHERE visible AND last_move <= now() - interval '60 seconds')::int AS idle,
+            count(*) FILTER (WHERE NOT visible)::int AS hidden,
+            count(*) FILTER (WHERE role = 'applicant')::int AS applicant,
+            count(*) FILTER (WHERE role = 'staff')::int AS staff,
+            count(*) FILTER (WHERE role = 'guest')::int AS guest,
+            count(*) FILTER (WHERE path = '/admin/dev')::int AS dev_viewers
+       FROM presence`,
+  );
+  const { rows: pages } = await sql(
+    `SELECT path, count(*)::int AS n FROM presence GROUP BY path ORDER BY n DESC, path LIMIT 8`,
+  );
+  const r = rows[0] ?? {};
   return {
-    online: peers.size,
-    active,
-    idle,
-    hidden,
-    devViewers,
-    byRole,
-    byPage: [...byPage.entries()]
-      .map(([path, n]) => ({ path, n }))
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 8),
+    online: r.online ?? 0,
+    active: r.active ?? 0,
+    idle: r.idle ?? 0,
+    hidden: r.hidden ?? 0,
+    devViewers: r.dev_viewers ?? 0,
+    byRole: { applicant: r.applicant ?? 0, staff: r.staff ?? 0, guest: r.guest ?? 0 },
+    byPage: pages,
+    replicas: REPLICA,
   };
 }
 
@@ -80,10 +105,11 @@ async function snapshot() {
 
   const settings = Object.fromEntries(mode.map((r) => [r.key, r.value]));
   const mem = process.memoryUsage();
+  const pres = await presence();
   return {
     at: new Date().toISOString(),
-    presence: presence(),                      // คนที่เปิดเว็บอยู่จริง ณ ตอนนี้
-    viewers: presence().devViewers,            // คนที่เปิดหน้า dev
+    presence: pres,                            // คนที่เปิดเว็บอยู่จริง ณ ตอนนี้ (รวมทุก replica)
+    viewers: pres.devViewers,                  // คนที่เปิดหน้า dev
     sessions: users[0] ?? {},                  // เซสชันที่ยังไม่หมดอายุ
     orders: orders[0] ?? {},
     settings,
@@ -117,14 +143,16 @@ wss.on("connection", async (socket, req) => {
     ? url.searchParams.get("role")
     : "guest";
   const peer = {
+    id: randomUUID(),
     role,
     path: (url.searchParams.get("path") ?? "/").slice(0, 80),
-    since: Date.now(),
-    lastMove: Date.now(),
     visible: true,
     dev: url.searchParams.get("dev") === "1",
+    // ตัวดึงข้อมูลของหน้า dev ไม่ต้องนับเป็นผู้ใช้ (คนเดียวกับ Presence ของแท็บนั้น)
+    monitor: url.searchParams.get("monitor") === "1",
   };
   peers.set(socket, peer);
+  if (!peer.monitor) await addPeer(peer);
 
   socket.on("message", (raw) => {
     let m;
@@ -133,14 +161,17 @@ wss.on("connection", async (socket, req) => {
     } catch {
       return;
     }
-    if (m.t === "move") peer.lastMove = Date.now();                       // มีการเคลื่อนไหว
     if (m.t === "nav" && typeof m.path === "string") peer.path = m.path.slice(0, 80);
     if (m.t === "vis") peer.visible = !!m.visible;
-    if (m.t === "ping") peer.lastSeen = Date.now();
+    if (!peer.monitor) touchPeer(peer, { moved: m.t === "move" });        // มีการเคลื่อนไหว/ยังอยู่
   });
 
-  socket.on("close", () => peers.delete(socket));
-  socket.on("error", () => peers.delete(socket));
+  const bye = () => {
+    peers.delete(socket);
+    if (!peer.monitor) dropPeer(peer);
+  };
+  socket.on("close", bye);
+  socket.on("error", bye);
 
   // ส่งข้อมูลเต็มให้เฉพาะหน้า dev (หน้าอื่นต่อไว้เพื่อให้นับจำนวนเท่านั้น)
   if (peer.dev) {
@@ -149,6 +180,12 @@ wss.on("connection", async (socket, req) => {
     } catch {}
   }
 });
+
+// ต่ออายุทุก 20 วินาที กันแถวถูกลบทิ้งทั้งที่ยังเปิดหน้าอยู่
+setInterval(() => {
+  const ids = [...peers.values()].filter((p) => !p.monitor).map((p) => p.id);
+  if (ids.length) sql(`UPDATE presence SET last_seen = now() WHERE id = ANY($1::uuid[])`, [ids]);
+}, 20_000);
 
 setInterval(broadcast, TICK_MS);
 console.log(`[ws] listening on :${PORT}/ws`);

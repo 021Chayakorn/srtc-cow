@@ -16,10 +16,19 @@ vi.mock("next/headers", () => ({
   headers: vi.fn(async () => mockHeaderStore),
 }));
 
-vi.mock("./db", () => ({
-  one: vi.fn(),
-  query: vi.fn(),
-}));
+vi.mock("./db", () => {
+  // liveOne/liveQuery ใช้ mock ตัวเดียวกับ one/query เทสต์เดิมจึงครอบคลุมทั้งสองทาง
+  const one = vi.fn();
+  const query = vi.fn();
+  return {
+    one,
+    query,
+    liveOne: one,
+    liveQuery: query,
+    pool: { query: vi.fn().mockResolvedValue({ rows: [] }) },
+    isTestMode: vi.fn().mockResolvedValue(false),
+  };
+});
 
 import { one, query } from "./db";
 import {

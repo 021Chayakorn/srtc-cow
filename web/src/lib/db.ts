@@ -59,6 +59,22 @@ export async function currentPool(): Promise<Pool> {
   return (await isTestMode()) ? testPool() : pool;
 }
 
+/** คิวรีฐานข้อมูลหลักเสมอ ไม่สนโหมดทดสอบ — ใช้กับบัญชี/เซสชันเจ้าหน้าที่ */
+export async function liveQuery<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const r = await pool.query<T>(text, params);
+  return r.rows;
+}
+
+export async function liveOne<T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T | null> {
+  return (await liveQuery<T>(text, params))[0] ?? null;
+}
+
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],

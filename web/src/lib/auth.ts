@@ -1,22 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { randomBytes, createHash } from "node:crypto";
-import { one, pool, query } from "./db";
-
-/** บัญชีและเซสชันของเจ้าหน้าที่เก็บในฐานข้อมูลจริงเสมอ สลับโหมดแล้วไม่หลุดล็อกอิน */
-async function liveQuery<T extends import("pg").QueryResultRow = import("pg").QueryResultRow>(
-  text: string,
-  params: unknown[] = [],
-): Promise<T[]> {
-  const r = await pool.query<T>(text, params);
-  return r.rows;
-}
-async function liveOne<T extends import("pg").QueryResultRow = import("pg").QueryResultRow>(
-  text: string,
-  params: unknown[] = [],
-): Promise<T | null> {
-  return (await liveQuery<T>(text, params))[0] ?? null;
-}
+import { liveOne, liveQuery, one, query } from "./db";
 
 export type StaffRole = "ADMIN" | "TEACHER" | "FINANCE" | "ISSUER";
 

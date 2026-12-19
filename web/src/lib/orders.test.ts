@@ -5,6 +5,10 @@ vi.mock("./db", () => ({
   query: vi.fn(),
   one: vi.fn(),
   tx: vi.fn(),
+  // ฐานข้อมูลสำรอง/หลัก ใช้ตอนตรวจสิทธิ์เจ้าหน้าที่ (คิวรีจริงถูก mock ไว้แล้ว)
+  pool: { query: vi.fn().mockResolvedValue({ rows: [] }) },
+  currentPool: vi.fn(),
+  isTestMode: vi.fn().mockResolvedValue(false),
 }));
 
 import { query, one, tx } from "./db";
@@ -218,13 +222,15 @@ describe("orders", () => {
         .mockResolvedValueOnce({
           rows: [{ id: 10, unit_price: "250.00", max_qty: 2, product_id: 5, name_th: "เสื้อช็อป", size_required: true, sizes: ["M", "L"] }],
         })
-        .mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValue({ rows: [] }); // รายการบังคับซื้อ: ไม่มี
       setupTxClient(clientQuery);
 
       const orderNo = await createOrder(1, [{ catalogItemId: 10, qty: 2, size: "L" }]);
 
       expect(orderNo).toBe("ORD-690005");
-      expect(clientQuery).toHaveBeenLastCalledWith(
+      // ตรวจรายการบังคับซื้อเกิดขึ้นหลังบันทึกรายการ จึงไม่ใช่คิวรีสุดท้าย
+      expect(clientQuery).toHaveBeenCalledWith(
         expect.stringContaining("INSERT INTO order_item"),
         [99, 10, 5, "เสื้อช็อป", "L", 2, "250.00"],
       );

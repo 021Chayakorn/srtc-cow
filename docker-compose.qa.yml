@@ -1,0 +1,45 @@
+# สภาพแวดล้อมทดสอบ แยกขาดจาก production และจากสแตกพัฒนาเดิม
+# ใช้ชื่อโปรเจกต์ srtc-qa, ฐานข้อมูล srtc_qa, พอร์ตคนละชุด
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: srtc-qa-db
+    environment:
+      POSTGRES_DB: srtc_qa
+      POSTGRES_USER: srtc
+      POSTGRES_PASSWORD: qa_only_password
+      TZ: Asia/Bangkok
+    command: ["postgres", "-c", "timezone=Asia/Bangkok", "-c", "max_connections=200"]
+    ports:
+      - "55432:5432"
+    volumes:
+      - qa_db:/var/lib/postgresql/data
+      - ./qa/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U srtc -d srtc_qa"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build: ./web
+    image: srtc-qa:latest
+    container_name: srtc-qa-web
+    environment:
+      DATABASE_URL: postgres://srtc:qa_only_password@db:5432/srtc_qa
+      UPLOAD_DIR: /app/uploads
+      WS_PORT: "3001"
+      TZ: Asia/Bangkok
+      NODE_ENV: production
+    ports:
+      - "3200:3000"
+      - "3201:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - qa_uploads:/app/uploads
+
+volumes:
+  qa_db:
+  qa_uploads:

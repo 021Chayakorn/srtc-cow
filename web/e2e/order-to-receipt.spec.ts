@@ -45,6 +45,7 @@ test.describe("E2E: SRTC Uniform Ordering System (Real Browser + Real Postgres)"
   test("shows Thai validation alert on invalid applicant code", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("รหัสผู้สมัคร 11 หลัก").fill("99999999999");
+    await page.getByLabel(/เบอร์โทรติดต่อ/).fill("0891234567");
     await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
 
     await expect(page.locator('form [role="alert"]')).toContainText("ไม่พบรหัสผู้สมัครนี้ในรายชื่อ");
@@ -88,11 +89,15 @@ test.describe("E2E: SRTC Uniform Ordering System (Real Browser + Real Postgres)"
     await staffPage.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
     await expect(staffPage).toHaveURL(/\/staff$/);
 
-    await expect(staffPage.getByText("สลิปรอตรวจสอบ")).toBeVisible();
+    await expect(staffPage.getByText("สลิปรอตรวจ", { exact: false }).first()).toBeVisible();
     await expect(staffPage.getByText(orderNo)).toBeVisible();
 
     // Approve slip
-    await staffPage.getByRole("button", { name: "อนุมัติและออกใบเสร็จ" }).click();
+    await staffPage.getByRole("button", { name: "อนุมัติ", exact: true }).click();
+    // รอให้ระบบออกใบเสร็จเสร็จก่อน (กลับมาพร้อมพารามิเตอร์ receipt)
+    await staffPage.waitForURL(/receipt=/);
+    // เมื่อไม่มีสลิปค้าง ระบบเปิดแท็บค้นหานักเรียนให้แทน จึงต้องกลับมาดูแท็บสลิป
+    await staffPage.goto("/staff?tab=slips");
     await expect(staffPage.getByText("ไม่มีสลิปค้างตรวจ")).toBeVisible();
 
     // 3) Applicant reloads order page -> sees PAID status and opens printable receipt

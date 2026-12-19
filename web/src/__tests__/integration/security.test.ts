@@ -29,6 +29,10 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string): never => {
     throw new RedirectSignal(url);
   },
+  // โค้ดจริงเรียก unstable_rethrow เพื่อส่งต่อสัญญาณ redirect ออกไป
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof RedirectSignal) throw e;
+  },
 }));
 
 vi.mock("next/cache", () => ({
@@ -130,7 +134,8 @@ describe("Real-DB Security Integration: Lockout, Phone Binding, Restore Hardenin
     // Unauthenticated -> UNAUTHENTICATED
     const unauthForm = new FormData();
     unauthForm.set("href", "/admin/orders");
-    await expect(goAction(unauthForm)).rejects.toThrow("UNAUTHENTICATED");
+    // เซสชันหมดอายุ/ยังไม่ล็อกอิน พากลับหน้าเข้าสู่ระบบแทนการโยน error ดิบ
+    await expect(goAction(unauthForm)).rejects.toThrow("NEXT_REDIRECT:/staff/login?expired=1");
 
     // Log in as staff -> external or protocol-relative URLs fall back to /admin
     const login = new FormData();

@@ -4,6 +4,7 @@ import { resetE2EDb, getSeededApplicants, SAMPLE_PNG_BUFFER } from "./helpers";
 async function loginAndCreateOrder(page: Page, applicantCode: string) {
   await page.goto("/");
   await page.getByLabel("รหัสผู้สมัคร 11 หลัก").fill(applicantCode);
+  await page.getByLabel(/เบอร์โทรติดต่อ/).fill("0891234567");
   await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
   await expect(page).toHaveURL(/\/shop$/);
 
@@ -100,8 +101,9 @@ test.describe("Regression Suite: Auth Guards, Duplicate Slips, Cancel/Re-order &
     await staffPage.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
     await expect(staffPage).toHaveURL(/\/staff$/);
 
-    await expect(staffPage.getByText(`สลิปซ้ำกับใบสั่งจอง ${orderNo2}`)).toBeVisible();
-    await expect(staffPage.getByText(`สลิปซ้ำกับใบสั่งจอง ${orderNo1}`)).toBeVisible();
+    // ป้ายเตือนสลิปซ้ำบนการ์ดแต่ละใบ (ข้อความเต็มอยู่ใน tooltip)
+    await expect(staffPage.locator(`[title*="สลิปซ้ำกับ"][title*="${orderNo2}"]`)).toBeVisible();
+    await expect(staffPage.locator(`[title*="สลิปซ้ำกับ"][title*="${orderNo1}"]`)).toBeVisible();
 
     await ctx1.close();
     await ctx2.close();
@@ -164,8 +166,13 @@ test.describe("Regression Suite: Auth Guards, Duplicate Slips, Cancel/Re-order &
     await staffPage.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
     await expect(staffPage.getByText(orderNo)).toBeVisible();
 
-    await staffPage.getByPlaceholder("เหตุผลที่ปฏิเสธ").fill("ภาพเบลอ");
-    await staffPage.getByRole("button", { name: "ปฏิเสธ" }).click();
+    // กด "ปฏิเสธ" เพื่อเปิดฟอร์มก่อน แล้วค่อยกรอกเหตุผลและยืนยัน
+    await staffPage.getByText("ปฏิเสธ", { exact: true }).first().click();
+    await staffPage.getByLabel("เหตุผลที่ปฏิเสธ").fill("ภาพเบลอ");
+    await staffPage.getByRole("button", { name: "ยืนยันปฏิเสธ" }).click();
+    // รอให้ระบบบันทึกผลก่อน แล้วเปิดแท็บสลิป (คิวว่างแล้วระบบจะเด้งไปแท็บอื่นให้)
+    await expect(staffPage.getByText(orderNo)).toBeHidden();
+    await staffPage.goto("/staff?tab=slips");
     await expect(staffPage.getByText("ไม่มีสลิปค้างตรวจ")).toBeVisible();
 
     // Applicant reloads -> back to PENDING_PAYMENT and can re-upload

@@ -40,6 +40,10 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string): never => {
     throw new RedirectSignal(url);
   },
+  // โค้ดจริงเรียก unstable_rethrow เพื่อส่งต่อสัญญาณ redirect ออกไป
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof RedirectSignal) throw e;
+  },
 }));
 
 vi.mock("next/cache", () => ({
@@ -88,9 +92,17 @@ describe("Real-DB Integration: Staff Payment, Cash Session, Pickup & Dashboard",
     const app = apps[applicantIndex];
     const cat = await catalogForApplicant(app.id);
     const item = cat!.items[0];
-    const orderNo = await createOrder(app.id, [
-      { catalogItemId: item.catalog_item_id, qty: 1, size: item.size_required ? item.sizes[0] : null },
-    ]);
+    // รายการบังคับซื้อต้องอยู่ในใบสั่งจองใบแรกเสมอ
+    const orderNo = await createOrder(
+      app.id,
+      cat!.items
+        .filter((i) => i.is_required || i.catalog_item_id === item.catalog_item_id)
+        .map((i) => ({
+          catalogItemId: i.catalog_item_id,
+          qty: 1,
+          size: i.size_required ? i.sizes[0] : null,
+        })),
+    );
     const order = (await orderByNo(orderNo))!;
     return { app, order };
   }
@@ -116,6 +128,7 @@ describe("Real-DB Integration: Staff Payment, Cash Session, Pickup & Dashboard",
     // Applicant logs in and uploads slip
     const appLogin = new FormData();
     appLogin.set("code", app.applicant_code);
+    appLogin.set("phone", "0890000001");
     await expect(applicantActions.loginAction(null, appLogin)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const uploadForm = new FormData();
@@ -153,7 +166,8 @@ describe("Real-DB Integration: Staff Payment, Cash Session, Pickup & Dashboard",
     await loginAsStaff("finance");
     const approveForm = new FormData();
     approveForm.set("paymentId", String(queue2[0].payment_id));
-    await staffActions.approveSlipAction(approveForm);
+    // อนุมัติสลิปแล้วระบบพาไปหน้าใบเสร็จ
+    await expect(staffActions.approveSlipAction(approveForm)).rejects.toThrow("NEXT_REDIRECT:/?receipt=");
 
     const paidOrder = await orderByNo(order.order_no);
     expect(paidOrder?.status).toBe("PAID");
@@ -187,11 +201,22 @@ describe("Real-DB Integration: Staff Payment, Cash Session, Pickup & Dashboard",
     await loginAsStaff("teacher");
     const cashForm = new FormData();
     cashForm.set("orderId", String(order.id));
-    await expect(staffActions.confirmCashAction(cashForm)).rejects.toThrow("FORBIDDEN");
+    // สิทธิ์ไม่พอ: พากลับพร้อมข้อความไทย แทนการโยน FORBIDDEN ดิบ
+    await expect(staffActions.confirmCashAction(cashForm)).rejects.toThrow("NEXT_REDIRECT:/?flash=");
 
     // Finance confirms cash -> opens cash_session, marks PAID, issues receipt
     await loginAsStaff("finance");
-    await staffActions.confirmCashAction(cashForm);
+    // รับเงินมาเกินยอด ระบบต้องบันทึกเงินทอนและพาไปหน้าใบเสร็จ
+    const received = Number(order.total_amount) + 60;
+    cashForm.set("received", String(received));
+    await expect(staffActions.confirmCashAction(cashForm)).rejects.toThrow("NEXT_REDIRECT:/?receipt=");
+
+    const cashPay = await one<{ cash_received: string; cash_change: string }>(
+      `SELECT cash_received, cash_change FROM payment WHERE order_id = $1 AND method = 'CASH'`,
+      [order.id],
+    );
+    expect(Number(cashPay?.cash_received)).toBe(received);
+    expect(Number(cashPay?.cash_change)).toBe(60);
 
     const paidOrder = await orderByNo(order.order_no);
     expect(paidOrder?.status).toBe("PAID");

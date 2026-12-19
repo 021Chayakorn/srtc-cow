@@ -32,6 +32,10 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string): never => {
     throw new RedirectSignal(url);
   },
+  // โค้ดจริงเรียก unstable_rethrow เพื่อส่งต่อสัญญาณ redirect ออกไป
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof RedirectSignal) throw e;
+  },
 }));
 
 vi.mock("next/cache", () => ({
@@ -73,13 +77,22 @@ describe("Real-DB Integration: GET /api/file/[id] (Postgres + Disk I/O + Auth)",
     // 1) App 1 logs in, creates order, and uploads a real PNG slip
     const login1 = new FormData();
     login1.set("code", app1.applicant_code);
+    login1.set("phone", "0890000001");
     await expect(applicantActions.loginAction(null, login1)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const cat = await catalogForApplicant(app1.id);
     const item = cat!.items[0];
-    const orderNo = await createOrder(app1.id, [
-      { catalogItemId: item.catalog_item_id, qty: 1, size: item.size_required ? item.sizes[0] : null },
-    ]);
+    // รายการบังคับซื้อต้องอยู่ในใบสั่งจองใบแรกเสมอ
+    const orderNo = await createOrder(
+      app1.id,
+      cat!.items
+        .filter((i) => i.is_required || i.catalog_item_id === item.catalog_item_id)
+        .map((i) => ({
+          catalogItemId: i.catalog_item_id,
+          qty: 1,
+          size: i.size_required ? i.sizes[0] : null,
+        })),
+    );
 
     const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 42, 99]);
     const slipForm = new FormData();
@@ -109,6 +122,7 @@ describe("Real-DB Integration: GET /api/file/[id] (Postgres + Disk I/O + Auth)",
     // 4) Another applicant -> 403 forbidden
     const login2 = new FormData();
     login2.set("code", app2.applicant_code);
+    login2.set("phone", "0890000002");
     await expect(applicantActions.loginAction(null, login2)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const otherRes = await fileRoute.GET(new Request(`http://localhost/api/file/${fileId}`), {

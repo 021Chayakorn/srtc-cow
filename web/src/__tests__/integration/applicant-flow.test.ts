@@ -40,6 +40,10 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string): never => {
     throw new RedirectSignal(url);
   },
+  // โค้ดจริงเรียก unstable_rethrow เพื่อส่งต่อสัญญาณ redirect ออกไป
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof RedirectSignal) throw e;
+  },
 }));
 
 vi.mock("next/cache", () => ({
@@ -140,11 +144,23 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     expect(itemWithSize).toBeDefined();
     expect(itemNoSize).toBeDefined();
 
+    const chosenIds = new Set([itemWithSize.catalog_item_id, itemNoSize.catalog_item_id]);
     const cart = [
       { catalogItemId: itemWithSize.catalog_item_id, qty: 2, size: itemWithSize.sizes[0] },
       { catalogItemId: itemNoSize.catalog_item_id, qty: 1, size: null },
+      // รายการบังคับซื้อที่เหลือต้องอยู่ในใบแรกด้วย
+      ...cat!.items
+        .filter((i) => i.is_required && !chosenIds.has(i.catalog_item_id))
+        .map((i) => ({
+          catalogItemId: i.catalog_item_id,
+          qty: 1,
+          size: i.size_required ? i.sizes[0] : null,
+        })),
     ];
-    const expectedTotal = Number(itemWithSize.unit_price) * 2 + Number(itemNoSize.unit_price);
+    const expectedTotal = cart.reduce((sum, line) => {
+      const it = cat!.items.find((i) => i.catalog_item_id === line.catalogItemId)!;
+      return sum + Number(it.unit_price) * line.qty;
+    }, 0);
 
     // 3) Place order via real Server Action + real PostgreSQL transaction + DB triggers
     const orderForm = new FormData();
@@ -166,11 +182,11 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     expect(Number(created!.total_amount)).toBe(expectedTotal);
 
     const items = await orderItems(created!.id);
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(cart.length);
 
     // 4) Prevent duplicate active order for same applicant
     const dupRes = await actions.placeOrderAction(null, orderForm);
-    expect(dupRes).toEqual({ error: `มีใบสั่งจองที่ยังไม่เสร็จอยู่แล้ว (${orderNo})` });
+    expect(dupRes).toEqual({ error: expect.stringContaining("ที่ยังไม่ได้ชำระอยู่") });
 
     // 5) Choose payment method = CASH -> updates real DB
     const payChoiceForm = new FormData();
@@ -197,6 +213,7 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     cookieMap.clear();
     const login2 = new FormData();
     login2.set("code", app2.applicant_code);
+    login2.set("phone", "0890000001");
     await expect(actions.loginAction(null, login2)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const cat2 = await catalogForApplicant(app2.id);
@@ -204,13 +221,15 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     const order2Form = new FormData();
     order2Form.set(
       "cart",
-      JSON.stringify([
-        {
-          catalogItemId: firstItem2.catalog_item_id,
-          qty: 1,
-          size: firstItem2.size_required ? firstItem2.sizes[0] : null,
-        },
-      ]),
+      JSON.stringify(
+        cat2!.items
+          .filter((i) => i.is_required || i.catalog_item_id === firstItem2.catalog_item_id)
+          .map((i) => ({
+            catalogItemId: i.catalog_item_id,
+            qty: 1,
+            size: i.size_required ? i.sizes[0] : null,
+          })),
+      ),
     );
 
     let orderNo2 = "";
@@ -236,6 +255,7 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     // App 1 creates order
     const login1 = new FormData();
     login1.set("code", app1.applicant_code);
+    login1.set("phone", "0890000002");
     await expect(actions.loginAction(null, login1)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const cat1 = await catalogForApplicant(app1.id);
@@ -243,9 +263,15 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     const orderForm = new FormData();
     orderForm.set(
       "cart",
-      JSON.stringify([
-        { catalogItemId: item.catalog_item_id, qty: 1, size: item.size_required ? item.sizes[0] : null },
-      ]),
+      JSON.stringify(
+        cat1!.items
+          .filter((i) => i.is_required || i.catalog_item_id === item.catalog_item_id)
+          .map((i) => ({
+            catalogItemId: i.catalog_item_id,
+            qty: 1,
+            size: i.size_required ? i.sizes[0] : null,
+          })),
+      ),
     );
 
     let orderNo = "";
@@ -259,6 +285,7 @@ describe("Real-DB Integration: Applicant Order & Slip Flow", () => {
     cookieMap.clear();
     const login2 = new FormData();
     login2.set("code", app2.applicant_code);
+    login2.set("phone", "0890000001");
     await expect(actions.loginAction(null, login2)).rejects.toThrow("NEXT_REDIRECT:/shop");
 
     const stealSlip = new FormData();

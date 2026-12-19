@@ -61,3 +61,4 @@ docker compose up -d --build
 
 `order_status_history` (ทุกการเปลี่ยนสถานะ), `audit_log` (ทุกการกระทำของเจ้าหน้าที่),
 `department_change_log` (การย้ายแผนก), `login_attempt` (การเข้าสู่ระบบสำเร็จ/ล้มเหลว)
+ 

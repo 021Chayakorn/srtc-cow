@@ -10,6 +10,45 @@ const pool = new pg.Pool({ connectionString: DB, max: 4, options: "-c search_pat
 const wss = new WebSocketServer({ port: PORT, path: "/ws" });
 const started = Date.now();
 
+/**
+ * presence: ทุกหน้าของเว็บจะต่อ WebSocket เข้ามาตัวหนึ่ง
+ * จึงนับได้ว่า "ตอนนี้มีกี่คนเปิดเว็บอยู่" รวมคนที่เปิดค้างไว้เฉย ๆ (idle) ด้วย
+ * - active  = ขยับ/กด/เลื่อนจอ ภายใน 60 วินาทีล่าสุด
+ * - idle    = เปิดหน้าไว้แต่ไม่มีการเคลื่อนไหวเกิน 60 วินาที
+ * - hidden  = สลับแท็บไปทำอย่างอื่น แต่ยังไม่ปิดหน้า
+ */
+const ACTIVE_MS = 60_000;
+const peers = new Map(); // socket -> { role, path, since, lastMove, visible, dev }
+
+function presence() {
+  const now = Date.now();
+  const byRole = { applicant: 0, staff: 0, guest: 0 };
+  const byPage = new Map();
+  let active = 0, idle = 0, hidden = 0, devViewers = 0;
+
+  for (const p of peers.values()) {
+    byRole[p.role] = (byRole[p.role] ?? 0) + 1;
+    byPage.set(p.path, (byPage.get(p.path) ?? 0) + 1);
+    if (!p.visible) hidden += 1;
+    else if (now - p.lastMove <= ACTIVE_MS) active += 1;
+    else idle += 1;
+    if (p.dev) devViewers += 1;
+  }
+
+  return {
+    online: peers.size,
+    active,
+    idle,
+    hidden,
+    devViewers,
+    byRole,
+    byPage: [...byPage.entries()]
+      .map(([path, n]) => ({ path, n }))
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 8),
+  };
+}
+
 async function snapshot() {
   const q = async (sql, params = []) => (await pool.query(sql, params)).rows;
   const [users, orders, mode, recent, dbStat] = await Promise.all([
@@ -43,7 +82,8 @@ async function snapshot() {
   const mem = process.memoryUsage();
   return {
     at: new Date().toISOString(),
-    viewers: wss.clients.size,                 // คนที่เปิดหน้า dev อยู่ตอนนี้
+    presence: presence(),                      // คนที่เปิดเว็บอยู่จริง ณ ตอนนี้
+    viewers: presence().devViewers,            // คนที่เปิดหน้า dev
     sessions: users[0] ?? {},                  // เซสชันที่ยังไม่หมดอายุ
     orders: orders[0] ?? {},
     settings,
@@ -60,21 +100,54 @@ async function snapshot() {
 }
 
 async function broadcast() {
-  if (wss.clients.size === 0) return;
+  const watchers = [...peers.entries()].filter(([s, p]) => p.dev && s.readyState === 1);
+  if (watchers.length === 0) return; // ไม่มีใครดูหน้า dev ก็ไม่ต้องถามฐานข้อมูล
   let payload;
   try {
     payload = JSON.stringify({ ok: true, ...(await snapshot()) });
   } catch (e) {
     payload = JSON.stringify({ ok: false, error: String(e?.message ?? e) });
   }
-  for (const c of wss.clients) if (c.readyState === 1) c.send(payload);
+  for (const [s] of watchers) s.send(payload);
 }
 
-wss.on("connection", async (socket) => {
-  try {
-    socket.send(JSON.stringify({ ok: true, ...(await snapshot()) }));
-  } catch {}
-  socket.on("error", () => {});
+wss.on("connection", async (socket, req) => {
+  const url = new URL(req.url ?? "/ws", "http://x");
+  const role = ["applicant", "staff"].includes(url.searchParams.get("role") ?? "")
+    ? url.searchParams.get("role")
+    : "guest";
+  const peer = {
+    role,
+    path: (url.searchParams.get("path") ?? "/").slice(0, 80),
+    since: Date.now(),
+    lastMove: Date.now(),
+    visible: true,
+    dev: url.searchParams.get("dev") === "1",
+  };
+  peers.set(socket, peer);
+
+  socket.on("message", (raw) => {
+    let m;
+    try {
+      m = JSON.parse(raw.toString());
+    } catch {
+      return;
+    }
+    if (m.t === "move") peer.lastMove = Date.now();                       // มีการเคลื่อนไหว
+    if (m.t === "nav" && typeof m.path === "string") peer.path = m.path.slice(0, 80);
+    if (m.t === "vis") peer.visible = !!m.visible;
+    if (m.t === "ping") peer.lastSeen = Date.now();
+  });
+
+  socket.on("close", () => peers.delete(socket));
+  socket.on("error", () => peers.delete(socket));
+
+  // ส่งข้อมูลเต็มให้เฉพาะหน้า dev (หน้าอื่นต่อไว้เพื่อให้นับจำนวนเท่านั้น)
+  if (peer.dev) {
+    try {
+      socket.send(JSON.stringify({ ok: true, ...(await snapshot()) }));
+    } catch {}
+  }
 });
 
 setInterval(broadcast, TICK_MS);

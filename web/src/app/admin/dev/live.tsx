@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { wsUrl } from "@/components/presence";
 
 type Snap = {
   ok: boolean;
   at?: string;
   viewers?: number;
+  presence?: {
+    online?: number; active?: number; idle?: number; hidden?: number; devViewers?: number;
+    byRole?: { applicant?: number; staff?: number; guest?: number };
+    byPage?: { path: string; n: number }[];
+  };
   sessions?: { applicants?: number; staff?: number; active5m?: number };
   orders?: Record<string, number>;
   settings?: Record<string, { test?: boolean; enabled?: boolean }>;
@@ -24,14 +30,18 @@ const dur = (s: number | undefined) => {
 };
 
 function Tile({ label, value, sub, tone = "slate" }: { label: string; value: string; sub?: string; tone?: string }) {
-  const tones: Record<string, string> = {
-    slate: "border-slate-200 bg-white",
-    green: "border-green-200 bg-green-50",
-    amber: "border-amber-200 bg-amber-50",
-    blue: "border-blue-200 bg-blue-50",
+  // พื้นใช้ bg-white เสมอ (ธีมมืดจะสลับเป็นพื้นเข้มให้เอง) เน้นความต่างด้วยแถบสีด้านซ้าย
+  const bar: Record<string, string> = {
+    slate: "before:bg-slate-300",
+    green: "before:bg-green-500",
+    amber: "before:bg-amber-500",
+    blue: "before:bg-blue-500",
   };
   return (
-    <div className={`rounded-2xl border p-4 ${tones[tone]}`}>
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5
+                  before:absolute before:inset-y-0 before:left-0 before:w-1.5 ${bar[tone]}`}
+    >
       <div className="text-xs text-slate-600">{label}</div>
       <div className="tnum text-2xl font-bold text-slate-900">{value}</div>
       {sub && <div className="text-xs text-slate-500">{sub}</div>}
@@ -51,13 +61,8 @@ export default function DevLive() {
 
     const connect = () => {
       if (stop) return;
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const url =
-        location.port === "3000" || location.port === ""
-          ? `${proto}://${location.hostname}${location.port === "3000" ? ":3001" : ""}/ws`
-          : `${proto}://${location.host}/ws`;
       setState("connecting");
-      const s = new WebSocket(url);
+      const s = new WebSocket(wsUrl({ role: "staff", dev: "1", path: "/admin/dev" }));
       ws.current = s;
       s.onopen = () => setState("open");
       s.onmessage = (e) => {
@@ -108,11 +113,39 @@ export default function DevLive() {
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-blue-900">ผู้ใช้ ณ ขณะนี้</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Tile label="เปิดหน้านี้อยู่ (WebSocket)" value={num(snap?.viewers)} tone="green" />
-          <Tile label="เซสชันนักเรียน/ผู้ปกครอง" value={num(snap?.sessions?.applicants)} sub="ที่ยังไม่หมดอายุ" tone="blue" />
-          <Tile label="เซสชันเจ้าหน้าที่" value={num(snap?.sessions?.staff)} sub="ที่ยังไม่หมดอายุ" tone="blue" />
-          <Tile label="เข้าระบบใน 5 นาทีล่าสุด" value={num(snap?.sessions?.active5m)} tone="amber" />
+          <Tile
+            label="เปิดเว็บอยู่ตอนนี้ (ทุกหน้า)"
+            value={num(snap?.presence?.online)}
+            sub={`กำลังใช้งาน ${num(snap?.presence?.active)} · เปิดค้างไว้ ${num(snap?.presence?.idle)} · สลับแท็บ ${num(snap?.presence?.hidden)}`}
+            tone="green"
+          />
+          <Tile
+            label="นักเรียน / ผู้ปกครอง"
+            value={num(snap?.presence?.byRole?.applicant)}
+            sub={`ยังไม่ล็อกอิน ${num(snap?.presence?.byRole?.guest)} คน`}
+            tone="blue"
+          />
+          <Tile label="เจ้าหน้าที่" value={num(snap?.presence?.byRole?.staff)} sub={`เปิดหน้า dev ${num(snap?.presence?.devViewers)}`} tone="blue" />
+          <Tile
+            label="เซสชันที่ยังไม่หมดอายุ"
+            value={`${num(snap?.sessions?.applicants)} / ${num(snap?.sessions?.staff)}`}
+            sub="นักเรียน / เจ้าหน้าที่"
+            tone="amber"
+          />
         </div>
+
+        {(snap?.presence?.byPage?.length ?? 0) > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="mb-1 text-xs font-semibold text-slate-600">กำลังเปิดหน้าไหนอยู่</div>
+            <div className="flex flex-wrap gap-1.5">
+              {snap!.presence!.byPage!.map((p) => (
+                <span key={p.path} className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700">
+                  {p.path} <b className="tnum">{p.n}</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="space-y-2">

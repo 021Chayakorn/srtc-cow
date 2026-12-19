@@ -2,6 +2,7 @@ import http from "k6/http";
 import { check, sleep, fail } from "k6";
 import { Trend, Rate, Counter } from "k6/metrics";
 import { SharedArray } from "k6/data";
+import exec from "k6/execution";
 
 // รหัส Server Action ของ build ที่ทดสอบ (ดึงจากเบราว์เซอร์จริง)
 const A_LOGIN = __ENV.A_LOGIN;
@@ -87,6 +88,14 @@ function actionHeaders(action, referer) {
 
 /** นักเรียนคนใหม่ทุกรอบ ไม่ซ้ำกันทั้งการทดสอบ (คนหนึ่งสั่งได้ใบเดียว) */
 function nextApplicant() {
+  if (__ENV.COHORT === "1") {
+    // รายชื่อชุดเดียวกับของจริง: แผนกละ 58 คน รหัส <แผนก>90001..90058
+    // ใช้ลำดับรวมของทั้งการทดสอบ เพื่อไม่ให้ VU สองตัวจับนักเรียนคนเดียวกัน
+    const seq = exec.scenario.iterationInTest;
+    const dept = carts[seq % carts.length];
+    const n = 90001 + (Math.floor(seq / carts.length) % 58);
+    return { code: `${dept.dept}${String(n).padStart(5, "0")}`, cart: dept.cart };
+  }
   const offset = Number(__ENV.RUN_OFFSET || 0);
   const g = offset + (__VU - 1) * 600 + __ITER;
   const dept = carts[g % carts.length];

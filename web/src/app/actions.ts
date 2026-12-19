@@ -1,6 +1,6 @@
 "use server";
 
-import { guard, guardState } from "@/lib/safe-action";
+import { guard, guardState, friendlyError } from "@/lib/safe-action";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { applicantLogin, applicantLogout, getApplicant, audit } from "@/lib/auth";
@@ -20,7 +20,7 @@ export const loginAction = guardState(async function loginAction(_prev: unknown,
   try {
     a = await applicantLogin(code, phoneDigits);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "เข้าสู่ระบบไม่สำเร็จ" };
+    return { error: friendlyError(e) };
   }
   if (!a) return { error: "ไม่พบรหัสผู้สมัครนี้ในรายชื่อ กรุณาติดต่องานสหการ" };
   if (!a.department_id) return { error: "ยังไม่ได้กำหนดแผนกวิชาของนักเรียน กรุณาติดต่องานสหการ" };
@@ -57,7 +57,7 @@ export const placeOrderAction = guardState(async function placeOrderAction(_prev
       ? await updateOrderLines(me.applicantId, editNo, lines)
       : await createOrder(me.applicantId, lines);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
+    return { error: friendlyError(e) };
   }
   await audit(editNo ? "ORDER_EDIT" : "ORDER_CREATE", {
     applicantId: me.applicantId,
@@ -102,7 +102,7 @@ export const uploadSlipAction = guardState(async function uploadSlipAction(_prev
   try {
     fileId = await saveUpload(file);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ" };
+    return { error: friendlyError(e) };
   }
 
   await tx(async (c) => {

@@ -1,6 +1,6 @@
 "use server";
 
-import { backWith, guard, guardState } from "@/lib/safe-action";
+import { backWith, guard, guardState, friendlyError } from "@/lib/safe-action";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { staffLogin, staffLogout, requireStaff, audit } from "@/lib/auth";
@@ -15,7 +15,7 @@ export const staffLoginAction = guardState(async function staffLoginAction(_prev
   try {
     s = await staffLogin(u, p);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "เข้าสู่ระบบไม่สำเร็จ" };
+    return { error: friendlyError(e) };
   }
   if (!s) return { error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" };
   redirect("/staff");

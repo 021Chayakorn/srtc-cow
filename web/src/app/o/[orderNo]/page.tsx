@@ -173,8 +173,8 @@ export default async function OrderPage({ params }: PageProps<"/o/[orderNo]">) {
 
                 <SaveQr src={qrDataUrl} orderNo={o.order_no} amount={baht(o.total_amount)} />
 
-                <p className="text-center text-sm text-slate-600">
-                  บันทึกรูป QR → สแกนในแอปธนาคาร → กดปุ่มสีเขียวด้านล่างเพื่อส่งสลิป
+                <p className="text-center text-sm font-semibold text-slate-700">
+                  กรุณาแคปหน้าจอ QR → สแกนในแอปธนาคาร → กดปุ่มสีเขียวด้านล่างเพื่อส่งสลิป
                 </p>
 
                 <SlipUpload orderNo={o.order_no} />

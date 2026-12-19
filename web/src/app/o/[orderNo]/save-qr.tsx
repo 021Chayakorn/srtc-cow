@@ -9,9 +9,9 @@ export default function SaveQr({ src, orderNo, amount }: { src: string; orderNo:
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={`คิวอาร์พร้อมเพย์ ${amount} บาท`} className="mx-auto w-full rounded-lg" />
       </div>
-      <a href={src} download={`promptpay-${orderNo}.png`} className="btn-primary w-full">
+      <a href={src} download={`promptpay-${orderNo}.png`} className="btn-ghost w-full">
         <IconDownload size={20} />
-        <span>บันทึกรูป QR ลงเครื่อง</span>
+        <span>แคปหน้าจอไม่ได้ กดบันทึกรูป QR ลงเครื่อง</span>
       </a>
     </div>
   );

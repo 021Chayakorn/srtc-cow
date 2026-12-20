@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
+
+// เลขเวอร์ชันมาจาก package.json ที่เดียว แล้วส่งเข้าแอปตอน build เพื่อแสดงท้ายหน้า
+const { version } = JSON.parse(readFileSync(`${process.cwd()}/package.json`, "utf8")) as { version: string };
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  env: { NEXT_PUBLIC_APP_VERSION: version },
   poweredByHeader: false,
   async headers() {
     return [

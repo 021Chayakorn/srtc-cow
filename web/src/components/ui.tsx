@@ -135,6 +135,7 @@ export function Credit() {
         <div className="mt-0.5 text-xs text-slate-400">
           กิจกรรมส่งเสริมสหการ วิทยาลัยเทคนิคสุราษฎร์ธานี
         </div>
+        <div className="mt-0.5 text-xs text-slate-400">เวอร์ชัน {process.env.NEXT_PUBLIC_APP_VERSION}</div>
       </div>
     </footer>
   );
